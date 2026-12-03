@@ -32,6 +32,14 @@ export const readableGroupCondition = (group: string, userParam: string) => `
     WHERE readable.group_id = ${group}.id AND readable.user_id = ${userParam}::uuid
       AND readable.status = 'active' AND readable.deleted_at IS NULL))`;
 
+// Excludes content authored by users the caller blocked. When callerParam is
+// null (public request), `blocker_id = NULL` matches no row, so NOT EXISTS is true.
+export const notBlockedCondition = (
+  authorColumn: string,
+  callerParam: string,
+) =>
+  `NOT EXISTS (SELECT 1 FROM community_user_blocks blocked WHERE blocked.blocker_id = ${callerParam}::uuid AND blocked.blocked_user_id = ${authorColumn})`;
+
 export async function findGroup(
   manager: EntityManager,
   groupId: string,

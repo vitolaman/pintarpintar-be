@@ -21,6 +21,7 @@ import {
 } from './dto/discussion.dto';
 import { paginationMeta } from '~/common/dto/response-meta.dto';
 import { queueClassAnnouncementEmails } from '~/api/email/events/class-announcement-emails';
+import { notBlockedCondition } from '../community/community-access';
 
 // The caller's role in the class: the merchant owner and active assigned
 // mentors run the discussion; enrolled learners take part in it.
@@ -74,8 +75,9 @@ export class DiscussionService {
 
     const [countRow] = await this.dataSource.query(
       `SELECT count(*)::integer AS total FROM discussion_threads
-       WHERE class_id = $1 AND deleted_at IS NULL`,
-      [classId],
+       WHERE class_id = $1 AND deleted_at IS NULL
+         AND ${notBlockedCondition('author_id', '$2')}`,
+      [classId, userId],
     );
     const threads: ThreadRow[] = await this.dataSource.query(
       `SELECT thread.id, thread.class_id, thread.title, thread.content,
@@ -83,16 +85,19 @@ export class DiscussionService {
               ${AUTHOR_COLUMNS},
               (SELECT count(*) FROM comments comment
                  WHERE comment.thread_id = thread.id
-                   AND comment.deleted_at IS NULL)::integer AS comment_count
+                   AND comment.deleted_at IS NULL
+                   AND ${notBlockedCondition('comment.author_id', '$2')})::integer AS comment_count
        FROM discussion_threads thread
        ${AUTHOR_JOINS('thread')}
        WHERE thread.class_id = $1 AND thread.deleted_at IS NULL
+         AND ${notBlockedCondition('thread.author_id', '$2')}
        ORDER BY thread.created_at DESC, thread.id DESC
-       LIMIT $2 OFFSET $3`,
-      [classId, limit, (page - 1) * limit],
+       LIMIT $3 OFFSET $4`,
+      [classId, userId, limit, (page - 1) * limit],
     );
     const comments = await this.findComments(
       threads.map((thread) => thread.id),
+      userId,
     );
 
     return {
@@ -196,15 +201,19 @@ export class DiscussionService {
     );
   }
 
-  private async findComments(threadIds: string[]): Promise<CommentRow[]> {
+  private async findComments(
+    threadIds: string[],
+    userId: string,
+  ): Promise<CommentRow[]> {
     if (threadIds.length === 0) return [];
     return this.dataSource.query(
       `SELECT comment.id, comment.thread_id, comment.content,
               comment.created_at, comment.author_role, ${AUTHOR_COLUMNS}
        FROM comments comment ${AUTHOR_JOINS('comment')}
        WHERE comment.thread_id = ANY($1::uuid[]) AND comment.deleted_at IS NULL
+         AND ${notBlockedCondition('comment.author_id', '$2')}
        ORDER BY comment.created_at, comment.id`,
-      [threadIds],
+      [threadIds, userId],
     );
   }
 

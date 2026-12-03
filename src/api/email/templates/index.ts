@@ -46,6 +46,7 @@ import {
 import { withdrawalRequested } from './withdrawal-requested.template';
 import {
   internalCertificationRequest,
+  internalCommunityReport,
   internalHelpTicket,
   internalMerchantProRequest,
   internalMerchantRegistrationRequest,
@@ -56,6 +57,7 @@ const TEMPLATES: { [K in EmailKind]: EmailTemplate<EmailPayloads[K]> } = {
   internal_merchant_pro_request: internalMerchantProRequest,
   internal_merchant_registration_request: internalMerchantRegistrationRequest,
   internal_certification_request: internalCertificationRequest,
+  internal_community_report: internalCommunityReport,
   order_awaiting_payment: orderAwaitingPayment,
   order_paid: orderPaid,
   order_expired: orderExpired,
@@ -117,6 +119,12 @@ export const SENSITIVE_PAYLOAD_FIELDS: Partial<Record<EmailKind, string[]>> = {
     'organization_profile',
     'organization_email',
     'organization_phone',
+  ],
+  internal_community_report: [
+    'user_name',
+    'user_email',
+    'details',
+    'target_excerpt',
   ],
 };
 

@@ -1,6 +1,7 @@
 import { infoRows, plain, wib } from './layout';
 import type {
   InternalCertificationRequestEmail,
+  InternalCommunityReportEmail,
   InternalHelpTicketEmail,
   InternalMerchantProRequestEmail,
 } from './payloads';
@@ -78,6 +79,28 @@ export const internalCertificationRequest: EmailTemplate<
       ['Profil organisasi', request.organization_profile ?? '-'],
       ['Email organisasi', request.organization_email],
       ['Telepon organisasi', request.organization_phone],
+    ]),
+  ],
+});
+
+export const internalCommunityReport: EmailTemplate<
+  InternalCommunityReportEmail
+> = (request) => ({
+  subject: `Laporan konten komunitas baru (${request.reason})`,
+  title: 'Laporan konten komunitas baru',
+  preheader: 'Laporan konten baru memerlukan peninjauan dalam 24 jam.',
+  blocks: [
+    plain(
+      'Pengguna melaporkan konten di Pintar Pintar. Harap tinjau dan tindak lanjuti dalam 24 jam.',
+    ),
+    infoRows([
+      ...requesterRows(request),
+      ['Jenis target', request.target_type],
+      ['ID target', request.target_id],
+      ['ID pembuat konten', request.target_author_id ?? '-'],
+      ['Alasan', request.reason],
+      ['Detail pelapor', request.details ?? '-'],
+      ['Cuplikan konten', request.target_excerpt ?? '-'],
     ]),
   ],
 });

@@ -275,12 +275,22 @@ export interface InternalCertificationRequestEmail
   organization_phone: string;
 }
 
+export interface InternalCommunityReportEmail extends InternalRequestEmail {
+  target_type: string;
+  target_id: string;
+  target_author_id: string | null;
+  reason: string;
+  details: string | null;
+  target_excerpt: string | null;
+}
+
 /** Every email kind and the payload its template takes. */
 export interface EmailPayloads {
   internal_help_ticket: InternalHelpTicketEmail;
   internal_merchant_pro_request: InternalMerchantProRequestEmail;
   internal_merchant_registration_request: InternalMerchantProRequestEmail;
   internal_certification_request: InternalCertificationRequestEmail;
+  internal_community_report: InternalCommunityReportEmail;
   order_awaiting_payment: OrderAwaitingPaymentEmail;
   order_paid: OrderPaidEmail;
   order_expired: OrderClosedEmail;

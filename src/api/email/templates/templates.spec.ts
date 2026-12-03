@@ -98,6 +98,22 @@ const SAMPLES: { [K in keyof EmailPayloads]: [EmailPayloads[K], string] } = {
     },
     'Lembaga Sertifikasi',
   ],
+  internal_community_report: [
+    {
+      request_id: 'report-1',
+      requested_at: '2026-12-03T04:00:00Z',
+      user_id: 'user-1',
+      user_name: 'Ayu',
+      user_email: 'ayu@example.test',
+      target_type: 'thread',
+      target_id: 'thread-1',
+      target_author_id: 'user-2',
+      reason: 'spam',
+      details: 'Promosi berulang.',
+      target_excerpt: 'Beli murah di luar platform',
+    },
+    'Promosi berulang.',
+  ],
   order_awaiting_payment: [
     {
       ...order,

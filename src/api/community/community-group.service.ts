@@ -10,7 +10,12 @@ import { assertOwnedAsset } from '../file-asset/asset-purpose-rules';
 import { paginationMeta } from '~/common/dto/response-meta.dto';
 import { assetUrl } from '~/common/storage/asset-url';
 import { escapeLike } from '~/common/util/escape-like';
-import { findGroup, findMembership, GROUP_NOT_FOUND } from './community-access';
+import {
+  findGroup,
+  findMembership,
+  GROUP_NOT_FOUND,
+  notBlockedCondition,
+} from './community-access';
 import { Membership } from './community.constants';
 import {
   CommunityGroupListQueryDto,
@@ -99,7 +104,10 @@ export class CommunityGroupService {
 
   async findAll(userId: string | null, query: CommunityGroupListQueryDto) {
     const { page, limit } = query;
-    const conditions = ['g.deleted_at IS NULL'];
+    const conditions = [
+      'g.deleted_at IS NULL',
+      notBlockedCondition('g.owner_user_id', '$1'),
+    ];
     const params: unknown[] = [userId];
     if (query.search) {
       params.push(`%${escapeLike(query.search)}%`);
@@ -171,7 +179,7 @@ export class CommunityGroupService {
       await manager.softDelete(CommunityGroupMember, { id: member.id });
     });
     return {
-      data: await this.membershipOf(groupId, userId),
+      data: await this.membershipOf(groupId, userId, true),
       responseMessage: 'Leave community group success',
     };
   }
@@ -260,17 +268,22 @@ export class CommunityGroupService {
   private async membershipOf(
     groupId: string,
     userId: string,
+    includeBlocked = false,
   ): Promise<CommunityMembershipDto> {
-    const group = await this.findResponse(groupId, userId);
+    const group = await this.findResponse(groupId, userId, includeBlocked);
     return { membership: group.membership, member_count: group.member_count };
   }
 
   private async findResponse(
     groupId: string,
     userId: string | null,
+    includeBlocked = false,
   ): Promise<CommunityGroupResponseDto> {
+    const blockFilter = includeBlocked
+      ? ''
+      : ` AND ${notBlockedCondition('g.owner_user_id', '$1')}`;
     const [row]: GroupRow[] = await this.dataSource.query(
-      `${GROUP_SELECT} WHERE g.id = $2 AND g.deleted_at IS NULL`,
+      `${GROUP_SELECT} WHERE g.id = $2 AND g.deleted_at IS NULL${blockFilter}`,
       [userId, groupId],
     );
     if (!row) throw new NotFoundException(GROUP_NOT_FOUND);

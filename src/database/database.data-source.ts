@@ -61,7 +61,9 @@ import { CommunityGroupMember } from '~/api/community/entities/community-group-m
 import { CommunityGroup } from '~/api/community/entities/community-group.entity';
 import { CommunityLike } from '~/api/community/entities/community-like.entity';
 import { CommunityReply } from '~/api/community/entities/community-reply.entity';
+import { CommunityReport } from '~/api/community/entities/community-report.entity';
 import { CommunityThread } from '~/api/community/entities/community-thread.entity';
+import { CommunityUserBlock } from '~/api/community/entities/community-user-block.entity';
 import { FaqCategory } from '~/api/faq/entities/faq-category.entity';
 import { Faq } from '~/api/faq/entities/faq.entity';
 import { PlatformReview } from '~/api/review/entities/platform-review.entity';
@@ -182,6 +184,8 @@ export const dataSourceOptions: DataSourceOptions = {
     CommunityThread,
     CommunityReply,
     CommunityLike,
+    CommunityReport,
+    CommunityUserBlock,
     FaqCategory,
     Faq,
     Review,

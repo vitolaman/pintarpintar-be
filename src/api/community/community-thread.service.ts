@@ -28,6 +28,7 @@ import {
   authorColumns,
   authorJoins,
   findGroup,
+  notBlockedCondition,
   readableGroupCondition,
   REPLY_NOT_FOUND,
   THREAD_NOT_FOUND,
@@ -97,7 +98,8 @@ const THREAD_SELECT = `
          EXISTS (SELECT 1 FROM community_likes l
                  WHERE l.thread_id = thread.id AND l.user_id = $1::uuid AND l.deleted_at IS NULL) AS liked,
          (SELECT count(*)::integer FROM community_replies r
-          WHERE r.thread_id = thread.id AND r.deleted_at IS NULL) AS reply_count,
+          WHERE r.thread_id = thread.id AND r.deleted_at IS NULL
+            AND ${notBlockedCondition('r.author_user_id', '$1')}) AS reply_count,
          ${authorColumns('author', 'author')}
   FROM community_threads thread
   INNER JOIN community_groups g ON g.id = thread.group_id AND g.deleted_at IS NULL
@@ -136,12 +138,16 @@ export class CommunityThreadService {
       `SELECT count(*)::integer AS total
        FROM community_threads thread
        INNER JOIN community_groups g ON g.id = thread.group_id AND g.deleted_at IS NULL
-       WHERE thread.deleted_at IS NULL AND ${filter(1)}`,
-      [filterParam],
+       WHERE thread.deleted_at IS NULL AND ${filter(2)}
+         AND ${notBlockedCondition('thread.author_user_id', '$1')}
+         AND ${notBlockedCondition('g.owner_user_id', '$1')}`,
+      [userId, filterParam],
     );
     const rows: ThreadRow[] = await this.dataSource.query(
       `${THREAD_SELECT}
        WHERE thread.deleted_at IS NULL AND ${filter(2)}
+         AND ${notBlockedCondition('thread.author_user_id', '$1')}
+         AND ${notBlockedCondition('g.owner_user_id', '$1')}
        ORDER BY thread.created_at DESC, thread.id
        LIMIT $3 OFFSET $4`,
       [userId, filterParam, limit, (page - 1) * limit],
@@ -156,9 +162,13 @@ export class CommunityThreadService {
   async findOne(userId: string | null, threadId: string) {
     const thread = await this.findReadableThread(userId, threadId);
     const [row]: ThreadRow[] = await this.dataSource.query(
-      `${THREAD_SELECT} WHERE thread.id = $2 AND thread.deleted_at IS NULL`,
+      `${THREAD_SELECT}
+       WHERE thread.id = $2 AND thread.deleted_at IS NULL
+         AND ${notBlockedCondition('thread.author_user_id', '$1')}
+         AND ${notBlockedCondition('g.owner_user_id', '$1')}`,
       [userId, thread.id],
     );
+    if (!row) throw new NotFoundException(THREAD_NOT_FOUND);
     const replies: ReplyRow[] = await this.dataSource.query(
       `SELECT reply.id, reply.content, reply.created_at,
               (SELECT count(*)::integer FROM community_likes l
@@ -170,6 +180,7 @@ export class CommunityThreadService {
        INNER JOIN users author ON author.id = reply.author_user_id
        ${authorJoins('author', 'author')}
        WHERE reply.thread_id = $2 AND reply.deleted_at IS NULL
+         AND ${notBlockedCondition('reply.author_user_id', '$1')}
        ORDER BY reply.created_at, reply.id`,
       [userId, thread.id],
     );

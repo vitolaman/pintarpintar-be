@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { isEmail } from 'class-validator';
 import { EntityManager } from 'typeorm';
 import { CertificationRequest } from '~/api/certification-request/entities/certification-request.entity';
+import { CommunityReport } from '~/api/community/entities/community-report.entity';
 import { HelpTicket } from '~/api/help-ticket/entities/help-ticket.entity';
 import { MerchantProRequest } from '~/api/merchant-pro-request/entities/merchant-pro-request.entity';
 import { MerchantRegistrationRequest } from '~/api/merchant-registration-request/entities/merchant-registration-request.entity';
@@ -106,5 +107,31 @@ export function queueInternalMerchantRegistrationRequestEmail(
     to: internalNotificationRecipient(),
     dedupeKey: `internal:merchant-registration-request:${request.id}`,
     payload: { ...requester(request, user), message: request.message },
+  });
+}
+
+export function queueInternalCommunityReportEmail(
+  manager: EntityManager,
+  report: CommunityReport,
+  reporter: User | null,
+  targetExcerpt: string | null,
+): Promise<void> {
+  return queueEmail(manager, {
+    kind: 'internal_community_report',
+    to: internalNotificationRecipient(),
+    dedupeKey: `internal:community-report:${report.id}`,
+    payload: {
+      request_id: report.id,
+      requested_at: report.created_at.toISOString(),
+      user_id: report.reporterId,
+      user_name: reporter?.name ?? null,
+      user_email: reporter?.email ?? null,
+      target_type: report.targetType,
+      target_id: report.targetId,
+      target_author_id: report.targetAuthorId,
+      reason: report.reason,
+      details: report.details,
+      target_excerpt: targetExcerpt,
+    },
   });
 }

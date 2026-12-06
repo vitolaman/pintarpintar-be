@@ -915,11 +915,11 @@ describe('email templates', () => {
     expect(first).toContain('Tanggal: 8 Oktober 2026, 10.00 WIB');
   });
 
-  it('dates a certificate without a time', () => {
+  it('dates a certificate without a time and links to the certificates tab', () => {
     const [payload] = SAMPLES.certificate_issued;
-    expect(renderEmail('certificate_issued', payload, URLS).text).toContain(
-      'Tanggal terbit: 5 Oktober 2026\n',
-    );
+    const email = renderEmail('certificate_issued', payload, URLS);
+    expect(email.text).toContain('Tanggal terbit: 5 Oktober 2026\n');
+    expect(email.html).toContain(`href="${FRONTEND}/profile?tab=sertifikat"`);
   });
 
   it('gives a cancelled meeting no join button', () => {

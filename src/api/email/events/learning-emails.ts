@@ -9,6 +9,7 @@ interface MeetingRow {
   starts_at: Date | null;
   duration_minutes: number | null;
   live_url: string | null;
+  class_id: string;
   class_title: string;
   class_type: string;
 }
@@ -24,7 +25,7 @@ const MEETING_SELECT = `SELECT meeting.id, meeting.title,
     CASE WHEN meeting."date" IS NOT NULL AND meeting."time" IS NOT NULL
       THEN (meeting."date" + meeting."time") AT TIME ZONE 'Asia/Jakarta' END AS starts_at,
     meeting.duration_minutes, NULLIF(btrim(meeting."liveUrl"), '') AS live_url,
-    class.title AS class_title, class.type AS class_type
+    meeting.class_id, class.title AS class_title, class.type AS class_type
   FROM meetings meeting
   INNER JOIN classes class ON class.id = meeting.class_id`;
 
@@ -95,6 +96,9 @@ export async function queueMeetingEmails(
           : null,
         duration_minutes: meeting.duration_minutes ?? DEFAULT_MEETING_MINUTES,
         live_url: meeting.live_url,
+        meeting_id: meeting.id,
+        class_id: meeting.class_id,
+        class_type: meeting.class_type,
       },
       expiresAt: startsAt,
     }));
@@ -170,6 +174,7 @@ export function reminderEmail(row: ReminderRow): EmailToQueue {
       previous_starts_at: null,
       duration_minutes: row.duration_minutes ?? DEFAULT_MEETING_MINUTES,
       live_url: row.live_url,
+      meeting_id: row.meeting_id,
     },
     expiresAt: startsAt,
   };
@@ -207,6 +212,8 @@ interface GradeRow {
   user_id: string;
   name: string;
   email: string;
+  class_id: string;
+  class_type: string;
   class_title: string;
   assignment_title: string;
   score: string | null;
@@ -221,6 +228,7 @@ export async function queueSubmissionGradedEmail(
   await guardEmailQueue(manager, 'submission graded', async (manager) => {
     const [row]: GradeRow[] = await manager.query(
       `SELECT learner.id AS user_id, learner.name, learner.email,
+              class.id AS class_id, class.type AS class_type,
               class.title AS class_title, assignment.title AS assignment_title,
               submission.total_score AS score,
               NULLIF(btrim(submission.feedback), '') AS feedback
@@ -247,6 +255,8 @@ export async function queueSubmissionGradedEmail(
           max_score: null,
           graded_at: new Date().toISOString(),
           feedback: row.feedback,
+          class_id: row.class_id,
+          class_type: row.class_type,
         },
       },
     ]);
@@ -292,6 +302,7 @@ export async function queueCertificateIssuedEmail(
           certificate_number: row.certificate_number,
           store_name: row.store_name,
           issued_at: new Date().toISOString(),
+          certificate_id: row.id,
         },
       },
     ]);

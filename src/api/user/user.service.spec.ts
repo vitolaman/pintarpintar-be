@@ -6,9 +6,11 @@ import {
 import { compare } from 'bcryptjs';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Mentor } from '../mentor/entities/mentor.entity';
 import { Merchant } from '../merchant/entities/merchant.entity';
+import { PushOutbox } from '../notification/entities/push-outbox.entity';
+import { UserPushToken } from '../notification/entities/user-push-token.entity';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateCurrentUserBodyDto } from './dto/update-current-user.req.dto';
 import { User } from './entities/user.entity';
@@ -186,6 +188,7 @@ describe('UserService', () => {
       save: jest.fn(async (_entity, input) => input),
       softDelete: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
     };
     (repository as Record<string, unknown>).manager = {
       transaction: jest.fn((callback) => callback(manager)),
@@ -209,6 +212,14 @@ describe('UserService', () => {
       Mentor,
       { userId: user.id },
       { status: 'inactive' },
+    );
+    expect(manager.delete).toHaveBeenCalledWith(UserPushToken, {
+      userId: user.id,
+    });
+    expect(manager.update).toHaveBeenCalledWith(
+      PushOutbox,
+      { userId: user.id, status: In(['pending', 'claimed']) },
+      { status: 'discarded', lastError: 'User account deleted' },
     );
     expect(result).not.toHaveProperty('passwordHash');
     expect(result).toMatchObject({

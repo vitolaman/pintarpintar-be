@@ -219,6 +219,8 @@ export interface ClassAnnouncementEmail {
   title: string;
   // The start of the announcement text, at most 300 characters.
   excerpt: string;
+  class_id?: string;
+  class_type?: string;
 }
 
 export interface MeetingEmail {
@@ -230,6 +232,9 @@ export interface MeetingEmail {
   previous_starts_at: string | null;
   duration_minutes: number;
   live_url: string | null;
+  meeting_id?: string;
+  class_id?: string;
+  class_type?: string;
 }
 
 export interface SubmissionGradedEmail {
@@ -240,6 +245,8 @@ export interface SubmissionGradedEmail {
   max_score: number | null;
   graded_at: string;
   feedback: string | null;
+  class_id?: string;
+  class_type?: string;
 }
 
 export interface CertificateIssuedEmail {
@@ -248,6 +255,7 @@ export interface CertificateIssuedEmail {
   certificate_number: string;
   store_name: string;
   issued_at: string;
+  certificate_id?: string;
 }
 
 interface InternalRequestEmail {

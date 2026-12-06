@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { EmailOutbox } from '../entities/email-outbox.entity';
 import {
   queueBalanceSettledEmails,
   queueWithdrawalOutcomeEmails,
@@ -13,14 +14,18 @@ const owner = (merchantId: string) => ({
 });
 
 // A manager inside a transaction whose queries are answered by `answer` and
-// whose outbox inserts are captured in `queued`.
+// whose email outbox inserts are captured in `queued`.
 function manager(answer: (sql: string, params?: unknown[]) => unknown[]) {
   const queued: Array<Record<string, unknown>> = [];
+  let target: unknown;
   const builder = {
     insert: jest.fn().mockReturnThis(),
-    into: jest.fn().mockReturnThis(),
+    into: jest.fn((entity: unknown) => {
+      target = entity;
+      return builder;
+    }),
     values: jest.fn((rows: Array<Record<string, unknown>>) => {
-      queued.push(...rows);
+      if (target === EmailOutbox) queued.push(...rows);
       return builder;
     }),
     orIgnore: jest.fn().mockReturnThis(),

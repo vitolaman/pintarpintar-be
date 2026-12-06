@@ -4,6 +4,10 @@ import { describeFailure } from './email-delivery-rules';
 import { EmailOutbox } from './entities/email-outbox.entity';
 import type { EmailKind, EmailPayloads } from './templates';
 import { enabledEmailRecipients } from './email-preference-policy';
+import {
+  fanOutNotifications,
+  type FanOutItem,
+} from '../notification/notification-fanout';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // An email not sent within this time is dropped instead of arriving late.
@@ -34,8 +38,14 @@ export async function queueEmails(
   const now = Date.now();
   const candidates = emails.filter((email) => email.to?.trim());
   const enabled = await enabledEmailRecipients(manager, candidates);
-  const rows = candidates.flatMap((email, index) =>
-    enabled[index] || options.recordSuppressed
+  const fanOutItems: FanOutItem[] = [];
+  const rows = candidates.flatMap((email, index) => {
+    const expiresAt =
+      email.expiresAt ?? new Date(now + DEFAULT_EMAIL_LIFETIME_MS);
+    if (enabled[index] && email.userId?.trim()) {
+      fanOutItems.push({ email, expiresAt });
+    }
+    return enabled[index] || options.recordSuppressed
       ? [
           {
             kind: email.kind,
@@ -43,15 +53,14 @@ export async function queueEmails(
             recipientUserId: email.userId ?? null,
             dedupeKey: email.dedupeKey,
             payload: email.payload as unknown as Record<string, unknown>,
-            expiresAt:
-              email.expiresAt ?? new Date(now + DEFAULT_EMAIL_LIFETIME_MS),
+            expiresAt,
             status: enabled[index]
               ? ('pending' as const)
               : ('discarded' as const),
           },
         ]
-      : [],
-  );
+      : [];
+  });
   for (let start = 0; start < rows.length; start += INSERT_BATCH_SIZE) {
     await manager
       .createQueryBuilder()
@@ -60,6 +69,9 @@ export async function queueEmails(
       .values(rows.slice(start, start + INSERT_BATCH_SIZE))
       .orIgnore()
       .execute();
+  }
+  if (fanOutItems.length) {
+    await fanOutNotifications(manager, fanOutItems);
   }
 }
 

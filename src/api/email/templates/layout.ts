@@ -151,6 +151,7 @@ export const FRONTEND_PATHS = {
   mentorDiscussions: '/mentor/diskusi',
   jobBoard: '/job-board',
   profile: '/profile',
+  profileCertificates: '/profile?tab=sertifikat',
   help: '/bantuan',
 } as const;
 

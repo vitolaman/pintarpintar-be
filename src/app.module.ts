@@ -53,6 +53,7 @@ import { PaymentModule } from './api/payment/payment.module';
 import { RecruitmentModule } from './api/recruitment/recruitment.module';
 import { MerchantLevelModule } from './api/merchant-level/merchant-level.module';
 import { EmailModule } from './api/email/email.module';
+import { NotificationModule } from './api/notification/notification.module';
 import { AdminGuard } from './common/guard/admin.guard';
 import { TransactionAnalyticsModule } from './api/transaction-analytics/transaction-analytics.module';
 import { MerchantRegistrationRequestModule } from './api/merchant-registration-request/merchant-registration-request.module';
@@ -127,6 +128,7 @@ import { MerchantRegistrationRequestModule } from './api/merchant-registration-r
     RecruitmentModule,
     MerchantLevelModule,
     EmailModule,
+    NotificationModule,
   ],
   controllers: [AppController],
   providers: [

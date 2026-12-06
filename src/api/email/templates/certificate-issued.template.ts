@@ -30,6 +30,9 @@ export const certificateIssued: EmailTemplate<CertificateIssuedEmail> = (
         ['Tanggal terbit', wibDate(certificate.issued_at)],
       ]),
     ],
-    button: { label: 'Lihat sertifikat', url: link(FRONTEND_PATHS.profile) },
+    button: {
+      label: 'Lihat sertifikat',
+      url: link(FRONTEND_PATHS.profileCertificates),
+    },
   };
 };

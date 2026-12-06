@@ -6,12 +6,14 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { hashPassword } from '~/common/security/password';
-import { EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, In, QueryFailedError, Repository } from 'typeorm';
 import { CreateUserBodyDto } from './dto/create-user.req.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { User } from './entities/user.entity';
 import { Mentor } from '../mentor/entities/mentor.entity';
 import { Merchant } from '../merchant/entities/merchant.entity';
+import { PushOutbox } from '../notification/entities/push-outbox.entity';
+import { UserPushToken } from '../notification/entities/user-push-token.entity';
 
 // Public store, catalog and voucher queries show active merchants only, and
 // tutor, roster and public mentor queries active mentors only.
@@ -149,6 +151,12 @@ export class UserService {
         { status: MERCHANT_INACTIVE },
       );
       await manager.update(Mentor, { userId: id }, { status: MENTOR_INACTIVE });
+      await manager.delete(UserPushToken, { userId: id });
+      await manager.update(
+        PushOutbox,
+        { userId: id, status: In(['pending', 'claimed']) },
+        { status: 'discarded', lastError: 'User account deleted' },
+      );
     });
 
     return deleted;

@@ -80,6 +80,8 @@ import { MerchantVisit } from '~/api/merchant-dashboard/entities/merchant-visit.
 import { ClassFaq } from '~/class/entities/class-faq.entity';
 import { MerchantLevelEvaluation } from '~/api/merchant-level/entities/merchant-level-evaluation.entity';
 import { Notification } from '~/api/notification/entities/notification.entity';
+import { PushOutbox } from '~/api/notification/entities/push-outbox.entity';
+import { UserPushToken } from '~/api/notification/entities/user-push-token.entity';
 import { ItemCoverImage } from '~/api/item-cover/entities/item-cover-image.entity';
 import { SavedJobPosting } from '~/api/recruitment/entities/saved-job-posting.entity';
 import { MerchantDailyStat } from '~/api/merchant-income/entities/merchant-daily-stat.entity';
@@ -197,6 +199,8 @@ export const dataSourceOptions: DataSourceOptions = {
     ClassFaq,
     MerchantLevelEvaluation,
     Notification,
+    UserPushToken,
+    PushOutbox,
     ItemCoverImage,
     SavedJobPosting,
     MerchantDailyStat,

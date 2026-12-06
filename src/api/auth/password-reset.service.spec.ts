@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { compare } from 'bcryptjs';
 import { createHash } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { EmailOutbox } from '../email/entities/email-outbox.entity';
 import { User } from '../user/entities/user.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 import {
@@ -37,11 +38,15 @@ describe('PasswordResetService', () => {
 
   beforeEach(() => {
     queued = [];
+    let target: unknown;
     const insert = {
       insert: jest.fn().mockReturnThis(),
-      into: jest.fn().mockReturnThis(),
+      into: jest.fn((entity: unknown) => {
+        target = entity;
+        return insert;
+      }),
       values: jest.fn((rows) => {
-        queued.push(...rows);
+        if (target === EmailOutbox) queued.push(...rows);
         return insert;
       }),
       orIgnore: jest.fn().mockReturnThis(),

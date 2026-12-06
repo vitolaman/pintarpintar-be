@@ -58,10 +58,13 @@ export async function queueClassAnnouncementEmails(
     const [thread]: Array<{
       title: string;
       content: string;
+      class_id?: string;
+      class_type?: string;
       class_title: string;
       author_name: string;
     }> = await manager.query(
-      `SELECT thread.title, thread.content, class.title AS class_title,
+      `SELECT thread.title, thread.content, class.id AS class_id,
+              class.type AS class_type, class.title AS class_title,
               author.name AS author_name
        FROM discussion_threads thread
        INNER JOIN classes class ON class.id = thread.class_id
@@ -88,6 +91,8 @@ export async function queueClassAnnouncementEmails(
           author_name: thread.author_name,
           title: thread.title,
           excerpt,
+          ...(thread.class_id ? { class_id: thread.class_id } : {}),
+          ...(thread.class_type ? { class_type: thread.class_type } : {}),
         },
       })),
     );

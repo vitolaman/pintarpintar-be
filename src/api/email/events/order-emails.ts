@@ -28,6 +28,8 @@ interface OrderLineRow {
   discount: string;
   // The merchant's net from the item.
   net: string;
+  // The platform fee taken from the merchant; 0 when an older buyer paid it.
+  fee: string;
   merchant_id: string | null;
   store_name: string | null;
   owner_id: string | null;
@@ -67,6 +69,7 @@ async function loadOrder(
               product.post_purchase_instructions, class.post_purchase_instructions)), '') AS instructions,
             item.price_at_purchase AS price, item.discount_amount AS discount,
             ${merchantItemNetSql('item')} AS net,
+            CASE WHEN item.platform_fee_paid_by = 'merchant' THEN item.platform_fee_amount ELSE 0 END AS fee,
             merchant.id AS merchant_id, merchant.store_name,
             owner.id AS owner_id, owner.name AS owner_name, owner.email AS owner_email
      FROM order_items item
@@ -173,8 +176,10 @@ export async function queueOrderPaidEmails(
       const items: EmailLine[] = merchantLines.map((line) => ({
         title: line.title,
         type: line.type,
-        amount: Number(line.net),
+        amount: Number(line.price) - Number(line.discount),
       }));
+      const total = (pick: (line: OrderLineRow) => string) =>
+        merchantLines.reduce((sum, line) => sum + Number(pick(line)), 0);
       emails.push({
         kind: 'merchant_new_sale',
         to: first.owner_email as string,
@@ -187,7 +192,8 @@ export async function queueOrderPaidEmails(
           store_name: first.store_name ?? '',
           paid_at: paidAt,
           items,
-          net_total: items.reduce((sum, item) => sum + item.amount, 0),
+          platform_fee_total: total((line) => line.fee),
+          net_total: total((line) => line.net),
           settlement_date: order.settlement_date,
         },
       });

@@ -208,6 +208,8 @@ export function itemTable(
     discount?: number;
     platformFee?: number;
     paymentFee?: number;
+    // Taken from the total rather than added to it.
+    deduction?: { label: string; amount: number };
     totalLabel?: string;
     total?: number;
   } = {},
@@ -227,11 +229,14 @@ export function itemTable(
   const paymentFeeRow = totals.paymentFee
     ? `<tr><td style="padding:10px 0 0;font:14px/1.4 ${FONT};color:${MUTED};">Biaya pembayaran</td><td style="padding:10px 0 0;font:14px/1.4 ${FONT};color:${MUTED};text-align:right;white-space:nowrap;">${rupiah(totals.paymentFee)}</td></tr>`
     : '';
+  const deductionRow = totals.deduction
+    ? `<tr><td style="padding:10px 0 0;font:14px/1.4 ${FONT};color:${MUTED};">${escapeHtml(totals.deduction.label)}</td><td style="padding:10px 0 0;font:14px/1.4 ${FONT};color:${MUTED};text-align:right;white-space:nowrap;">−${rupiah(totals.deduction.amount)}</td></tr>`
+    : '';
   const totalRow = !totals.totalLabel
     ? ''
     : `<tr><td style="padding:10px 0 0;font:bold 15px/1.4 ${FONT};color:${NAVY};">${escapeHtml(totals.totalLabel)}</td><td style="padding:10px 0 0;font:bold 16px/1.4 ${FONT};color:${NAVY};text-align:right;white-space:nowrap;">${rupiah(totals.total ?? 0)}</td></tr>`;
   return {
-    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-collapse:collapse;">${rows}${discountRow}${platformFeeRow}${paymentFeeRow}${totalRow}</table>`,
+    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-collapse:collapse;">${rows}${discountRow}${platformFeeRow}${paymentFeeRow}${deductionRow}${totalRow}</table>`,
     text: [
       ...lines.map(
         (line) =>
@@ -243,6 +248,9 @@ export function itemTable(
         : []),
       ...(totals.paymentFee
         ? [`Biaya pembayaran: ${rupiah(totals.paymentFee)}`]
+        : []),
+      ...(totals.deduction
+        ? [`${totals.deduction.label}: -${rupiah(totals.deduction.amount)}`]
         : []),
       ...(totals.totalLabel
         ? [`${totals.totalLabel}: ${rupiah(totals.total ?? 0)}`]

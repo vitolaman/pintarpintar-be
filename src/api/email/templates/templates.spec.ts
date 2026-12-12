@@ -852,6 +852,23 @@ describe('email templates', () => {
     }
   });
 
+  it('explains the merchant net with the platform fee taken from it', () => {
+    const [payload] = SAMPLES.merchant_new_sale;
+    const { text, html } = renderEmail(
+      'merchant_new_sale',
+      { ...payload, platform_fee_total: 2500, net_total: 97500 },
+      URLS,
+    );
+    expect(text).toMatch(
+      /Fee platform \(2,5%\): -Rp.2\.500\nPendapatan bersih: Rp.97\.500/,
+    );
+    expect(html).toContain('Fee platform (2,5%)');
+    // Emails queued before this change have no fee to show.
+    expect(renderEmail('merchant_new_sale', payload, URLS).text).not.toContain(
+      'Fee platform',
+    );
+  });
+
   it('labels the merchant sale time as the transaction time', () => {
     const [payload] = SAMPLES.merchant_new_sale;
     const text = renderEmail('merchant_new_sale', payload, URLS).text;

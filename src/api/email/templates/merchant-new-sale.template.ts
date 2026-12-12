@@ -10,6 +10,7 @@ import {
   tanggal,
   wib,
 } from './layout';
+import { PLATFORM_FEE_LABEL } from '~/common/pricing/platform-fee';
 import type { MerchantNewSaleEmail } from './payloads';
 import type { EmailTemplate } from './template';
 
@@ -37,6 +38,12 @@ export const merchantNewSale: EmailTemplate<MerchantNewSaleEmail> = (
         ['Waktu transaksi', wib(sale.paid_at)],
       ]),
       itemTable(sale.items, {
+        deduction: sale.platform_fee_total
+          ? {
+              label: `Fee platform (${PLATFORM_FEE_LABEL})`,
+              amount: sale.platform_fee_total,
+            }
+          : undefined,
         totalLabel: 'Pendapatan bersih',
         total: sale.net_total,
       }),

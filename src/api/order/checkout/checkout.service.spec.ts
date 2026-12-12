@@ -4,7 +4,7 @@ import { User } from '~/api/user/entities/user.entity';
 import { VoucherService } from '~/api/voucher/voucher.service';
 import { CheckoutQuote, CheckoutQuoteService } from './checkout-quote.service';
 import { paymentOptionsFor } from '~/api/payment/payment-options';
-import { CheckoutService, invoiceLines, withOption } from './checkout.service';
+import { CheckoutService, invoiceLines } from './checkout.service';
 
 const userId = '10000000-0000-4000-8000-000000000001';
 const classId = '20000000-0000-4000-8000-000000000001';
@@ -23,13 +23,11 @@ const quoteResult = (override: Partial<CheckoutQuote> = {}): CheckoutQuote => ({
         price: 500000,
         discountAmount: 0,
         platformFee: 12500,
-        platformFeePaidBy: 'merchant',
       },
     ],
     codes: [],
     subtotal: 500000,
     discountTotal: 0,
-    platformFeeTotal: 0,
     total: 500000,
   },
   references: [{ classId, productId: null, bundleId: null }],
@@ -94,7 +92,7 @@ describe('CheckoutService', () => {
         image_url: 'https://cdn.example.com/uploads/cover.png',
       });
       expect(data.items[0]).not.toHaveProperty('image');
-      expect(data.platform_fee_amount).toBe(0);
+      expect(data).not.toHaveProperty('platform_fee_amount');
       expect(data.total_amount).toBe(500000);
       expect(vouchers.checkoutVouchers).toHaveBeenCalledWith(userId, [
         'merchant-id',
@@ -114,13 +112,12 @@ describe('CheckoutService', () => {
       items: [{ id: classId }],
     } as never);
 
-    expect(gateways.options).toHaveBeenCalledWith(500000, 0);
+    expect(gateways.options).toHaveBeenCalledWith(500000);
     expect(data.total_amount).toBe(500000);
     expect(data.payment_options).toContainEqual({
       code: 'va_bca',
       label: 'BCA Virtual Account',
       fee_amount: 4995,
-      platform_fee_amount: 0,
       total_amount: 504995,
     });
   });
@@ -152,45 +149,6 @@ describe('CheckoutService', () => {
   });
 });
 
-describe('withOption', () => {
-  const base = quoteResult().pricing;
-  const pricing = {
-    ...base,
-    items: [
-      { ...base.items[0], platformFeePaidBy: 'buyer' as const },
-      { ...base.items[0], platformFeePaidBy: 'merchant' as const },
-    ],
-    platformFeeTotal: 12500,
-    total: 1012500,
-  };
-  const option = (code: string) =>
-    paymentOptionsFor(pricing.total, pricing.platformFeeTotal).find(
-      (candidate) => candidate.code === code,
-    )!;
-
-  it('makes the merchant pay the platform fee of a QRIS order', () => {
-    const charged = withOption(pricing, option('qris'));
-    expect(charged.items.map((item) => item.platformFeePaidBy)).toEqual([
-      'merchant',
-      'merchant',
-    ]);
-    expect(charged.items.map((item) => item.platformFee)).toEqual([
-      12500, 12500,
-    ]);
-    expect(charged).toMatchObject({ platformFeeTotal: 0, total: 1000000 });
-    const lines = invoiceLines(charged, option('qris').fee);
-    expect(lines.map((line) => line.name)).not.toContain('Biaya layanan');
-    expect(lines.reduce((sum, line) => sum + line.price, 0)).toBe(
-      option('qris').total,
-    );
-  });
-
-  it('keeps the pricing for other options and for Duitku', () => {
-    expect(withOption(pricing, option('va_bca'))).toBe(pricing);
-    expect(withOption(pricing, null)).toBe(pricing);
-  });
-});
-
 describe('invoiceLines', () => {
   const pricing = quoteResult().pricing;
   const priced = (price: number, discountAmount: number) => ({
@@ -199,32 +157,26 @@ describe('invoiceLines', () => {
     discountAmount,
   });
 
-  it('adds the buyer-paid fee as Biaya layanan, summing to the total', () => {
+  it('lists what the buyer pays per item, without free ones', () => {
     const lines = invoiceLines({
       ...pricing,
       items: [priced(200000, 20000), priced(50000, 50000)],
-      platformFeeTotal: 4500,
-      total: 184500,
+      total: 180000,
     });
 
-    expect(lines).toEqual([
-      { name: 'AutoCAD', price: 180000 },
-      { name: 'Biaya layanan', price: 4500 },
-    ]);
-    expect(lines.reduce((sum, line) => sum + line.price, 0)).toBe(184500);
+    expect(lines).toEqual([{ name: 'AutoCAD', price: 180000 }]);
   });
 
   it('adds the payment fee as its own line', () => {
-    const lines = invoiceLines({ ...pricing, platformFeeTotal: 4500 }, 4995);
+    const lines = invoiceLines(pricing, 4995);
 
     expect(lines).toEqual([
       { name: 'AutoCAD', price: 500000 },
-      { name: 'Biaya layanan', price: 4500 },
       { name: 'Biaya pembayaran', price: 4995 },
     ]);
   });
 
-  it('has no fee line when every merchant absorbs the fee', () => {
+  it('never shows the platform fee to the buyer', () => {
     expect(invoiceLines(pricing)).toEqual([{ name: 'AutoCAD', price: 500000 }]);
   });
 });

@@ -18,8 +18,6 @@ interface OptionRule {
   // DOKU's price before PPN: rupiah, or hundredths of a percent of the total.
   flatFee?: number;
   percentFeeBps?: number;
-  // The buyer pays no platform fee either; the merchant does.
-  withoutPlatformFee?: boolean;
   // Largest total DOKU accepts for the channel, in rupiah.
   maximum?: number;
 }
@@ -34,7 +32,6 @@ const OPTION_RULES: readonly OptionRule[] = [
     code: 'qris',
     label: 'QRIS',
     channels: ['QRIS'],
-    withoutPlatformFee: true,
     maximum: 10_000_000,
   },
   {
@@ -97,34 +94,23 @@ export interface PaymentOption {
   label: string;
   channels: readonly string[];
   fee: number;
-  // The platform fee (Biaya layanan) the buyer pays with this option.
-  platformFee: number;
-  // The amount the buyer pays, including both fees.
+  // The amount the buyer pays, including the fee.
   total: number;
 }
 
-/**
- * The options a buyer can use to pay `total` rupiah, of which `platformFee` is
- * the platform fee passed on to the buyer; none for a free order.
- */
-export function paymentOptionsFor(
-  total: number,
-  platformFee = 0,
-): PaymentOption[] {
+/** The options a buyer can use to pay `total` rupiah; none for a free order. */
+export function paymentOptionsFor(total: number): PaymentOption[] {
   if (total <= 0) return [];
   return OPTION_RULES.map((rule) => {
-    const charged = rule.withoutPlatformFee ? 0 : platformFee;
-    const due = total - platformFee + charged;
-    const fee = buyerFee(rule, due);
-    return { rule, fee, platformFee: charged, total: due + fee };
+    const fee = buyerFee(rule, total);
+    return { rule, fee, total: total + fee };
   })
     .filter(({ rule, total }) => total <= (rule.maximum ?? Infinity))
-    .map(({ rule: { code, label, channels }, fee, platformFee, total }) => ({
+    .map(({ rule: { code, label, channels }, fee, total }) => ({
       code,
       label,
       channels,
       fee,
-      platformFee,
       total,
     }));
 }
@@ -160,15 +146,8 @@ export class PaymentOptionResponseDto {
   fee_amount: number;
 
   @ApiProperty({
-    example: 0,
-    description:
-      'Biaya layanan the buyer pays with this option; 0 for QRIS, where the merchant bears it',
-  })
-  platform_fee_amount: number;
-
-  @ApiProperty({
     example: 552995,
-    description: 'Amount to pay with this option, including its fees',
+    description: 'Amount to pay with this option, including its fee',
   })
   total_amount: number;
 }
@@ -180,7 +159,6 @@ export function toPaymentOptionResponse(
     code: option.code,
     label: option.label,
     fee_amount: option.fee,
-    platform_fee_amount: option.platformFee,
     total_amount: option.total,
   };
 }

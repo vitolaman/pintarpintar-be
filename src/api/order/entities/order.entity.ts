@@ -32,7 +32,8 @@ export class Order extends BaseEntity {
   @Column({ name: 'discount_amount', type: 'numeric' })
   discountAmount: string;
 
-  // The sum of the platform fees of the items whose buyer pays them.
+  // The platform fee the buyer paid; only orders from before 2026-12-12 have
+  // one. Each item stores its own fee and payer.
   @Column({ name: 'platform_fee_amount', type: 'numeric', default: 0 })
   platformFeeAmount: string;
 

@@ -236,6 +236,8 @@ describe('MerchantService', () => {
         clearing_balance: 1200000.5,
         lifetime_earnings: 58700000,
         total_withdrawn: 45000000,
+        withdrawal_fee: 5000,
+        minimum_withdrawal: 100000,
       },
       responseMessage: 'Get merchant wallet success',
     });
@@ -438,31 +440,21 @@ describe('MerchantService', () => {
     expect(profile.slug).toBe('raka-wijaya');
   });
 
-  it('stores who pays the platform fee on the merchant', async () => {
-    const merchant = {
-      id: merchantId,
-      userId,
-      storeName: 'Raka Wijaya',
-      platformFeePaidBy: 'merchant',
-    } as Merchant;
-    manager.findOne.mockResolvedValue(merchant);
-    manager.findOneBy.mockResolvedValue({
-      merchantId,
-      slug: 'raka-wijaya',
-    } as MerchantProfile);
-    jest.spyOn(service, 'findMerchantProfile').mockResolvedValue({
-      data: { id: merchantId } as never,
-      responseMessage: 'Get merchant profile success',
-    });
+  it('accepts only the merchant as the payer of the platform fee', async () => {
+    const errorsOf = async (value: unknown) =>
+      (
+        await validate(
+          plainToInstance(UpdateMerchantProfileDto, {
+            platform_fee_paid_by: value,
+          }),
+        )
+      ).flatMap((error) => Object.values(error.constraints ?? {}));
 
-    await service.updateMerchantProfile(userId, {
-      platform_fee_paid_by: 'buyer',
-    });
-    expect(merchant.platformFeePaidBy).toBe('buyer');
-    expect(manager.save).toHaveBeenCalledWith(Merchant, merchant);
-
-    await service.updateMerchantProfile(userId, { tagline: 'Baru' });
-    expect(merchant.platformFeePaidBy).toBe('buyer');
+    await expect(errorsOf('merchant')).resolves.toEqual([]);
+    await expect(errorsOf(undefined)).resolves.toEqual([]);
+    await expect(errorsOf('buyer')).resolves.toEqual([
+      'The platform fee is always paid by the merchant',
+    ]);
   });
 
   it('stores a canonical category and clears it when null is submitted', async () => {
@@ -899,20 +891,7 @@ describe('UpdateMerchantProfileDto', () => {
     ).toEqual(['public_email', 'website_url']);
   });
 
-  it('accepts who pays the platform fee, case-insensitively', async () => {
-    for (const [sent, stored] of [
-      ['buyer', 'buyer'],
-      ['merchant', 'merchant'],
-      ['Buyer', 'buyer'],
-    ]) {
-      const dto = parse({ platform_fee_paid_by: sent });
-      expect(await validate(dto)).toHaveLength(0);
-      expect(dto.platform_fee_paid_by).toBe(stored);
-    }
-    expect(parse({}).platform_fee_paid_by).toBeUndefined();
-  });
-
-  it.each([null, '', 'platform', 1])(
+  it.each([null, '', 'platform', 'buyer', 1])(
     'rejects platform_fee_paid_by %j',
     async (platform_fee_paid_by) => {
       expect(await errorFields({ platform_fee_paid_by })).toEqual([

@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { User } from '~/api/user/entities/user.entity';
 import { VoucherService } from '~/api/voucher/voucher.service';
 import { CheckoutQuote, CheckoutQuoteService } from './checkout-quote.service';
+import { paymentOptionsFor } from '~/api/payment/payment-options';
 import { CheckoutService, invoiceLines } from './checkout.service';
 
 const userId = '10000000-0000-4000-8000-000000000001';
@@ -42,6 +43,7 @@ describe('CheckoutService', () => {
   let manager: Record<string, jest.Mock>;
   let quotes: { quote: jest.Mock };
   let vouchers: { checkoutVouchers: jest.Mock };
+  let gateways: { options: jest.Mock };
   let service: CheckoutService;
 
   beforeEach(() => {
@@ -56,13 +58,14 @@ describe('CheckoutService', () => {
         recommended: [{ id: 'other' }],
       })),
     };
+    gateways = { options: jest.fn(() => []) };
     service = new CheckoutService(
       {
         manager,
         transaction: jest.fn((callback) => callback(manager)),
       } as unknown as DataSource,
       quotes as unknown as CheckoutQuoteService,
-      {} as never,
+      gateways as never,
       {} as never,
       {} as never,
       vouchers as unknown as VoucherService,
@@ -102,6 +105,23 @@ describe('CheckoutService', () => {
       process.env.ASSET_PUBLIC_BASE_URL = baseUrl;
       if (baseUrl === undefined) delete process.env.ASSET_PUBLIC_BASE_URL;
     }
+  });
+
+  it('lists payment options without adding a fee to the totals', async () => {
+    gateways.options.mockImplementation(paymentOptionsFor);
+
+    const { data } = await service.preview(userId, {
+      items: [{ id: classId }],
+    } as never);
+
+    expect(gateways.options).toHaveBeenCalledWith(500000);
+    expect(data.total_amount).toBe(500000);
+    expect(data.payment_options).toContainEqual({
+      code: 'va_bca',
+      label: 'BCA Virtual Account',
+      fee_amount: 4995,
+      total_amount: 504995,
+    });
   });
 
   it('quotes checkout strictly and names the pending order of a conflict', async () => {
@@ -152,6 +172,16 @@ describe('invoiceLines', () => {
       { name: 'Biaya layanan', price: 4500 },
     ]);
     expect(lines.reduce((sum, line) => sum + line.price, 0)).toBe(184500);
+  });
+
+  it('adds the payment fee as its own line', () => {
+    const lines = invoiceLines({ ...pricing, platformFeeTotal: 4500 }, 4995);
+
+    expect(lines).toEqual([
+      { name: 'AutoCAD', price: 500000 },
+      { name: 'Biaya layanan', price: 4500 },
+      { name: 'Biaya pembayaran', price: 4995 },
+    ]);
   });
 
   it('has no fee line when every merchant absorbs the fee', () => {

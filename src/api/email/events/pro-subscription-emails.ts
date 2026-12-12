@@ -12,6 +12,7 @@ interface ProTransactionRow {
   transaction_number: string;
   plan_name: string | null;
   duration_months: number | null;
+  payment_fee_amount: string;
   total_amount: string;
   payment_url: string | null;
   payment_method: string | null;
@@ -28,7 +29,7 @@ async function loadTransaction(
 ): Promise<ProTransactionRow | null> {
   const [row]: ProTransactionRow[] = await manager.query(
     `SELECT pro.id, pro.user_id, pro.merchant_id, pro.plan_id, pro.transaction_number,
-            pro.plan_name, pro.duration_months, pro.total_amount, pro.payment_url,
+            pro.plan_name, pro.duration_months, pro.payment_fee_amount, pro.total_amount, pro.payment_url,
             pro.payment_method,
             pro.expires_at AT TIME ZONE 'UTC' AS expires_at,
             pro.paid_at AT TIME ZONE 'UTC' AS paid_at,
@@ -47,11 +48,12 @@ function summary(row: ProTransactionRow) {
     owner_name: row.owner_name,
     plan_name: row.plan_name ?? 'Pro',
     duration_months: row.duration_months ?? 1,
+    payment_fee_amount: Number(row.payment_fee_amount),
     total_amount: Number(row.total_amount),
   };
 }
 
-/** Called once the transaction's Duitku invoice exists. */
+/** Called once the transaction's gateway invoice exists. */
 export async function queueProSubscriptionAwaitingPaymentEmail(
   manager: EntityManager,
   transactionId: string,

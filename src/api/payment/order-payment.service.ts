@@ -14,6 +14,12 @@ import {
   merchantNetAmounts,
 } from './order-fulfillment.service';
 import { SETTLEMENT_FALLBACK_DAYS } from './payment.constants';
+import {
+  GatewayOutcome,
+  GatewayPayment,
+  PAYMENT_METHOD_MAX_LENGTH,
+  providerOf,
+} from './payment-gateway';
 import { queueBalanceSettledEmails } from '~/api/email/events/merchant-emails';
 import {
   queueOrderClosedEmail,
@@ -24,19 +30,9 @@ const EXPIRY_BATCH_SIZE = 500;
 const SETTLEMENT_BATCH_SIZE = 200;
 const SETTLEMENT_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export interface GatewayResult {
+export interface GatewayResult extends GatewayPayment {
   orderNumber: string;
-  // `00` means paid; any other result code is a failure.
-  resultCode: string;
-  // Paid amount as reported by the gateway.
-  amount: string;
-  reference: string | null;
-  paymentMethod: string | null;
-  // `YYYY-MM-DD` estimated by Duitku.
-  settlementDate: string | null;
 }
-
-export type GatewayOutcome = 'paid' | 'failed' | 'unchanged';
 
 /**
  * Owns every order status change after checkout: payment, failure,
@@ -58,13 +54,16 @@ export class OrderPaymentService {
         where: { orderNumber: result.orderNumber },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!order) throw new NotFoundException('Order not found');
+      // A payment of the other gateway is not this notification's payment.
+      if (!order || providerOf(order) !== result.provider) {
+        throw new NotFoundException('Order not found');
+      }
       if (Number(result.amount) !== Number(order.totalAmount)) {
         throw new BadRequestException('Amount does not match the order');
       }
       if (order.status === OrderStatus.PAID) return 'unchanged';
 
-      if (result.resultCode === '00') {
+      if (result.paid) {
         await this.markPaid(manager, order, result);
         this.logger.log(`Order ${order.orderNumber} paid`);
         return 'paid';
@@ -72,9 +71,7 @@ export class OrderPaymentService {
       if (order.status === OrderStatus.PENDING) {
         await this.close(manager, order, OrderStatus.FAILED);
         await queueOrderClosedEmail(manager, order.id, 'failed');
-        this.logger.log(
-          `Order ${order.orderNumber} failed with result ${result.resultCode}`,
-        );
+        this.logger.log(`Order ${order.orderNumber} failed`);
         return 'failed';
       }
       return 'unchanged';
@@ -109,7 +106,8 @@ export class OrderPaymentService {
         status: OrderStatus.PAID,
         paidAt: () => 'now()',
         paymentGatewayRef: payment.reference ?? order.paymentGatewayRef,
-        paymentMethod: payment.paymentMethod?.slice(0, 20) ?? null,
+        paymentMethod:
+          payment.paymentMethod?.slice(0, PAYMENT_METHOD_MAX_LENGTH) ?? null,
         settlementDate,
       },
     );

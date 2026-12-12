@@ -4,7 +4,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
-import { DuitkuClient, InvoiceRequest } from './duitku.client';
+import { InvoiceRequest } from '../payment-gateway';
+import { DuitkuClient } from './duitku.client';
 import { requestSignature, statusSignature } from './duitku-signature';
 
 jest.mock('axios', () => {
@@ -57,7 +58,9 @@ describe('DuitkuClient', () => {
   it('requires every setting', async () => {
     const unconfigured = client({ PAYMENT_CALLBACK_URL: undefined });
 
-    expect(unconfigured.isConfigured()).toBe(false);
+    expect(() => unconfigured.assertConfigured()).toThrow(
+      ServiceUnavailableException,
+    );
     await expect(unconfigured.createInvoice(invoice)).rejects.toThrow(
       ServiceUnavailableException,
     );
@@ -172,10 +175,14 @@ describe('DuitkuClient', () => {
       },
     });
 
-    await expect(client().checkStatus('ORD-20260930-0001')).resolves.toEqual({
-      statusCode: '00',
+    await expect(
+      client().checkStatus({ number: 'ORD-20260930-0001' }),
+    ).resolves.toEqual({
+      paid: true,
       reference: 'DS123',
       amount: '150000',
+      paymentMethod: null,
+      settlementDate: null,
     });
     const [url, body] = post.mock.calls[0];
     expect(url).toBe(settings.PAYMENT_GATEWAY_STATUS_URL);
@@ -194,10 +201,14 @@ describe('DuitkuClient', () => {
       }),
     );
 
-    await expect(client().checkStatus('ORD-20260930-0001')).resolves.toEqual({
-      statusCode: '01',
+    await expect(
+      client().checkStatus({ number: 'ORD-20260930-0001' }),
+    ).resolves.toEqual({
+      paid: false,
       reference: null,
       amount: null,
+      paymentMethod: null,
+      settlementDate: null,
     });
   });
 });

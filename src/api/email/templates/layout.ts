@@ -207,6 +207,7 @@ export function itemTable(
   totals: {
     discount?: number;
     platformFee?: number;
+    paymentFee?: number;
     totalLabel?: string;
     total?: number;
   } = {},
@@ -223,11 +224,14 @@ export function itemTable(
   const platformFeeRow = totals.platformFee
     ? `<tr><td style="padding:10px 0 0;font:14px/1.4 ${FONT};color:${MUTED};">Biaya layanan</td><td style="padding:10px 0 0;font:14px/1.4 ${FONT};color:${MUTED};text-align:right;white-space:nowrap;">${rupiah(totals.platformFee)}</td></tr>`
     : '';
+  const paymentFeeRow = totals.paymentFee
+    ? `<tr><td style="padding:10px 0 0;font:14px/1.4 ${FONT};color:${MUTED};">Biaya pembayaran</td><td style="padding:10px 0 0;font:14px/1.4 ${FONT};color:${MUTED};text-align:right;white-space:nowrap;">${rupiah(totals.paymentFee)}</td></tr>`
+    : '';
   const totalRow = !totals.totalLabel
     ? ''
     : `<tr><td style="padding:10px 0 0;font:bold 15px/1.4 ${FONT};color:${NAVY};">${escapeHtml(totals.totalLabel)}</td><td style="padding:10px 0 0;font:bold 16px/1.4 ${FONT};color:${NAVY};text-align:right;white-space:nowrap;">${rupiah(totals.total ?? 0)}</td></tr>`;
   return {
-    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-collapse:collapse;">${rows}${discountRow}${platformFeeRow}${totalRow}</table>`,
+    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-collapse:collapse;">${rows}${discountRow}${platformFeeRow}${paymentFeeRow}${totalRow}</table>`,
     text: [
       ...lines.map(
         (line) =>
@@ -236,6 +240,9 @@ export function itemTable(
       ...(totals.discount ? [`Diskon: -${rupiah(totals.discount)}`] : []),
       ...(totals.platformFee
         ? [`Biaya layanan: ${rupiah(totals.platformFee)}`]
+        : []),
+      ...(totals.paymentFee
+        ? [`Biaya pembayaran: ${rupiah(totals.paymentFee)}`]
         : []),
       ...(totals.totalLabel
         ? [`${totals.totalLabel}: ${rupiah(totals.total ?? 0)}`]

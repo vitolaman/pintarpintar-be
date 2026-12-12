@@ -15,20 +15,16 @@ import {
   queueProSubscriptionPaidEmails,
   queueProSubscriptionFailedEmails,
 } from '~/api/email/events/pro-subscription-emails';
+import {
+  GatewayOutcome,
+  GatewayPayment,
+  PAYMENT_METHOD_MAX_LENGTH,
+  providerOf,
+} from './payment-gateway';
 
-export interface GatewayResult {
+export interface GatewayResult extends GatewayPayment {
   transactionNumber: string;
-  // `00` means paid; any other result code is a failure.
-  resultCode: string;
-  // Paid amount as reported by the gateway.
-  amount: string;
-  reference: string | null;
-  paymentMethod: string | null;
-  // `YYYY-MM-DD` estimated by Duitku.
-  settlementDate: string | null;
 }
-
-export type GatewayOutcome = 'paid' | 'failed' | 'unchanged';
 
 /**
  * Manages Pro subscription payment lifecycle: creation, payment notification,
@@ -51,7 +47,11 @@ export class ProPaymentService {
         where: { transactionNumber: result.transactionNumber },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!transaction) {
+      // A payment of the other gateway is not this notification's payment.
+      if (
+        !transaction ||
+        (result.provider && providerOf(transaction) !== result.provider)
+      ) {
         throw new NotFoundException('Pro transaction not found');
       }
       if (Number(result.amount) !== Number(transaction.totalAmount)) {
@@ -59,7 +59,7 @@ export class ProPaymentService {
       }
       if (transaction.status === ProTransactionStatus.PAID) return 'unchanged';
 
-      if (result.resultCode === '00') {
+      if (result.paid) {
         await this.markPaid(manager, transaction, result);
         this.logger.log(
           `Pro subscription ${transaction.transactionNumber} paid`,
@@ -70,7 +70,7 @@ export class ProPaymentService {
         await this.failPending(manager, transaction);
         await queueProSubscriptionFailedEmails(manager, transaction.id);
         this.logger.log(
-          `Pro subscription ${transaction.transactionNumber} failed with result ${result.resultCode}`,
+          `Pro subscription ${transaction.transactionNumber} failed`,
         );
         return 'failed';
       }
@@ -105,7 +105,8 @@ export class ProPaymentService {
         status: ProTransactionStatus.PAID,
         paidAt: now,
         paymentGatewayRef: payment.reference ?? transaction.paymentGatewayRef,
-        paymentMethod: payment.paymentMethod?.slice(0, 20) ?? null,
+        paymentMethod:
+          payment.paymentMethod?.slice(0, PAYMENT_METHOD_MAX_LENGTH) ?? null,
       },
     );
 
@@ -115,7 +116,11 @@ export class ProPaymentService {
       planId: transaction.planId,
       planName: transaction.planName,
       durationMonths: transaction.durationMonths,
-      price: transaction.totalAmount,
+      // The payment fee is the gateway's, not part of the plan's price.
+      price: String(
+        Number(transaction.totalAmount) -
+          Number(transaction.paymentFeeAmount ?? 0),
+      ),
       startsAt,
       endsAt,
       source: 'payment',

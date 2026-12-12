@@ -6,7 +6,8 @@ import { GatewayResult, OrderPaymentService } from './order-payment.service';
 
 const result = (override: Partial<GatewayResult> = {}): GatewayResult => ({
   orderNumber: 'ORD-20260930-0001',
-  resultCode: '00',
+  provider: 'duitku',
+  paid: true,
   amount: '150000',
   reference: 'DS123',
   paymentMethod: 'BC',
@@ -65,6 +66,35 @@ describe('OrderPaymentService.applyGatewayResult', () => {
     );
   });
 
+  it('treats a payment of the other gateway as unknown', async () => {
+    manager.findOne.mockResolvedValueOnce(order());
+    await expect(
+      service.applyGatewayResult(result({ provider: 'doku' })),
+    ).rejects.toThrow(NotFoundException);
+    manager.findOne.mockResolvedValueOnce(order({ paymentProvider: 'doku' }));
+    await expect(service.applyGatewayResult(result())).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(manager.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps the full DOKU channel id', async () => {
+    manager.findOne.mockResolvedValueOnce(order({ paymentProvider: 'doku' }));
+    await service.applyGatewayResult(
+      result({
+        provider: 'doku',
+        paymentMethod: 'VIRTUAL_ACCOUNT_BANK_SYARIAH_MANDIRI',
+      }),
+    );
+    expect(manager.update).toHaveBeenCalledWith(
+      Order,
+      { id: 'order-id' },
+      expect.objectContaining({
+        paymentMethod: 'VIRTUAL_ACCOUNT_BANK_SYARIAH_MANDIRI',
+      }),
+    );
+  });
+
   it('rejects an amount that differs from the order', async () => {
     manager.findOne.mockResolvedValueOnce(order());
     await expect(
@@ -116,10 +146,10 @@ describe('OrderPaymentService.applyGatewayResult', () => {
     expect(fulfil).toHaveBeenCalledTimes(1);
   });
 
-  it('fails a pending order on another result code and releases its codes', async () => {
+  it('fails a pending order on a failed result and releases its codes', async () => {
     manager.findOne.mockResolvedValueOnce(order());
     await expect(
-      service.applyGatewayResult(result({ resultCode: '01' })),
+      service.applyGatewayResult(result({ paid: false })),
     ).resolves.toBe('failed');
     expect(manager.update).toHaveBeenCalledWith(
       Order,
@@ -135,7 +165,7 @@ describe('OrderPaymentService.applyGatewayResult', () => {
       order({ status: OrderStatus.CANCELLED }),
     );
     await expect(
-      service.applyGatewayResult(result({ resultCode: '02' })),
+      service.applyGatewayResult(result({ paid: false })),
     ).resolves.toBe('unchanged');
     expect(manager.update).not.toHaveBeenCalled();
   });

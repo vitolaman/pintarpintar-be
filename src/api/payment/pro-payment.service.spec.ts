@@ -15,7 +15,8 @@ const NOW = new Date('2026-11-24T03:00:00.000Z');
 
 const result = (override: Partial<GatewayResult> = {}): GatewayResult => ({
   transactionNumber: 'PRO-20261124-0001',
-  resultCode: '00',
+  provider: 'duitku',
+  paid: true,
   amount: '49000',
   reference: 'DS123',
   paymentMethod: 'BC',
@@ -140,6 +141,23 @@ describe('ProPaymentService.applyGatewayResult', () => {
       startsAt: NOW,
       endsAt: new Date('2027-11-24T03:00:00.000Z'),
     });
+  });
+
+  it('records the plan price without the payment fee', async () => {
+    manager.findOne.mockResolvedValueOnce(
+      transaction({
+        paymentProvider: 'doku',
+        totalAmount: '53440',
+        paymentFeeAmount: '4440',
+      }),
+    );
+    latestActiveEnd(null);
+
+    await service.applyGatewayResult(
+      result({ provider: 'doku', amount: '53440' }),
+    );
+
+    expect(savedPeriod()).toMatchObject({ price: '49000' });
   });
 
   it('adds no period for a repeated notification of a paid transaction', async () => {

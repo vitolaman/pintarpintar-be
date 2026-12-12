@@ -9,6 +9,7 @@ interface OrderRow {
   total_amount: string;
   discount_amount: string;
   platform_fee_amount: string;
+  payment_fee_amount: string;
   payment_url: string | null;
   payment_method: string | null;
   settlement_date: string | null;
@@ -45,7 +46,7 @@ async function loadOrder(
   orderId: string,
 ): Promise<OrderEmailData | null> {
   const [order]: OrderRow[] = await manager.query(
-    `SELECT o.id, o.order_number, o.total_amount, o.discount_amount, o.platform_fee_amount, o.payment_url,
+    `SELECT o.id, o.order_number, o.total_amount, o.discount_amount, o.platform_fee_amount, o.payment_fee_amount, o.payment_url,
             o.payment_method, o.settlement_date::text AS settlement_date,
             o.expires_at AT TIME ZONE 'UTC' AS expires_at,
             o.paid_at AT TIME ZONE 'UTC' AS paid_at,
@@ -99,11 +100,12 @@ function orderSummary({ order, lines }: OrderEmailData) {
     items: buyerLines(lines),
     discount_amount: Number(order.discount_amount),
     platform_fee_amount: Number(order.platform_fee_amount),
+    payment_fee_amount: Number(order.payment_fee_amount),
     total_amount: Number(order.total_amount),
   };
 }
 
-/** Called once the order's Duitku invoice exists. */
+/** Called once the order's gateway invoice exists. */
 export async function queueOrderAwaitingPaymentEmail(
   manager: EntityManager,
   orderId: string,

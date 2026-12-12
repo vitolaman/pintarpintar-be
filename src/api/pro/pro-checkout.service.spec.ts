@@ -1,6 +1,12 @@
-import { ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
-import { DuitkuClient } from '~/api/payment/duitku/duitku.client';
+import { PaymentGateway } from '~/api/payment/payment-gateway';
+import { PaymentGateways } from '~/api/payment/payment-gateways.service';
 import { ProPaymentService } from '~/api/payment/pro-payment.service';
 import { Merchant } from '~/api/merchant/entities/merchant.entity';
 import { ProPlan } from './entities/pro-plan.entity';
@@ -30,20 +36,34 @@ describe('ProCheckoutService.checkout', () => {
   const manager = {
     findOneByOrFail: jest.fn(),
     findOne: jest.fn(),
+    findOneBy: jest.fn(),
     save: jest.fn(),
     update: jest.fn(),
     query: jest.fn(),
   };
   const createInvoice = jest.fn();
+  const checkStatus = jest.fn();
   const failTransaction = jest.fn();
-  const service = new ProCheckoutService(
-    {
-      manager,
-      transaction: (work: (m: typeof manager) => unknown) => work(manager),
-    } as unknown as DataSource,
-    { createInvoice } as unknown as DuitkuClient,
-    { failTransaction } as unknown as ProPaymentService,
-  );
+  const applyGatewayResult = jest.fn();
+  const gateway = {
+    assertConfigured: jest.fn(),
+    createInvoice,
+    checkStatus,
+  } as PaymentGateway;
+  const serviceOn = (provider: string) =>
+    new ProCheckoutService(
+      {
+        manager,
+        transaction: (work: (m: typeof manager) => unknown) => work(manager),
+      } as unknown as DataSource,
+      new PaymentGateways(
+        { get: () => provider } as unknown as ConfigService,
+        gateway as never,
+        gateway as never,
+      ),
+      { failTransaction, applyGatewayResult } as unknown as ProPaymentService,
+    );
+  const service = serviceOn('duitku');
 
   // Answers the waiting-payment check with the given rows.
   const waitingPayments = (rows: Array<{ id: string }>) =>
@@ -140,5 +160,102 @@ describe('ProCheckoutService.checkout', () => {
     });
     expect(request).not.toHaveProperty('orderId');
     expect(request.orderNumber).toBe('PRO-20261124-0001');
+  });
+
+  it('refuses a DOKU checkout without a payment option before writing', async () => {
+    waitingPayments([]);
+
+    await expect(
+      serviceOn('doku').checkout('user-id', 'plan-id'),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(manager.save).not.toHaveBeenCalled();
+  });
+
+  it('charges the chosen option and offers only its channel', async () => {
+    waitingPayments([]);
+    manager.save.mockImplementation(async (_entity, row) => ({
+      id: 'transaction-id',
+      ...row,
+    }));
+
+    await serviceOn('doku').checkout('user-id', 'plan-id', 'va_bca');
+
+    expect(manager.save).toHaveBeenCalledWith(
+      ProTransaction,
+      expect.objectContaining({
+        totalAmount: '53995',
+        paymentFeeAmount: '4995',
+        paymentProvider: 'doku',
+      }),
+    );
+    const [request] = createInvoice.mock.calls[0];
+    expect(request).toMatchObject({
+      amount: 53995,
+      channels: ['VIRTUAL_ACCOUNT_BCA'],
+      items: [
+        { name: 'Pro Bulanan', price: 49000 },
+        { name: 'Biaya pembayaran', price: 4995 },
+      ],
+    });
+  });
+
+  describe('checkPayment', () => {
+    const dokuTransaction = {
+      ...pendingTransaction,
+      paymentProvider: 'doku',
+      paymentGatewayRef: 'request-id',
+    } as ProTransaction;
+
+    it('applies a success the notification missed', async () => {
+      manager.findOneBy.mockResolvedValue(dokuTransaction);
+      checkStatus.mockResolvedValueOnce({
+        paid: true,
+        amount: '49000',
+        reference: 'request-id',
+        paymentMethod: 'QRIS',
+        settlementDate: '2026-11-25',
+      });
+
+      await service.checkPayment('user-id', 'transaction-id');
+
+      expect(manager.findOneBy).toHaveBeenCalledWith(ProTransaction, {
+        id: 'transaction-id',
+        userId: 'user-id',
+      });
+      expect(checkStatus).toHaveBeenCalledWith({
+        number: 'PRO-20261124-0001',
+        reference: 'request-id',
+      });
+      expect(applyGatewayResult).toHaveBeenCalledWith(
+        expect.objectContaining({
+          transactionNumber: 'PRO-20261124-0001',
+          provider: 'doku',
+          paid: true,
+        }),
+      );
+    });
+
+    it('changes nothing while unpaid, and does not ask about a paid one', async () => {
+      manager.findOneBy.mockResolvedValue(dokuTransaction);
+      checkStatus.mockResolvedValueOnce({ paid: false });
+      await service.checkPayment('user-id', 'transaction-id');
+
+      manager.findOneBy.mockResolvedValue({
+        ...dokuTransaction,
+        status: ProTransactionStatus.PAID,
+      });
+      await service.checkPayment('user-id', 'transaction-id');
+
+      expect(checkStatus).toHaveBeenCalledTimes(1);
+      expect(applyGatewayResult).not.toHaveBeenCalled();
+    });
+
+    it('hides a transaction of another user', async () => {
+      manager.findOneBy.mockResolvedValue(null);
+      await expect(
+        service.checkPayment('user-id', 'transaction-id'),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 });

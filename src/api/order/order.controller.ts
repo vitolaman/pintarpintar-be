@@ -96,9 +96,8 @@ export class OrderController {
     return this.checkoutService.preview(req.user.id, body);
   }
 
-  // Creates the pending order and its Duitku invoice (a Rp0 order is paid at
-  // once, without an invoice); open `payment_reference` with Duitku's
-  // `checkout.process` or redirect to `payment_url`.
+  // Creates the pending order and its gateway invoice (a Rp0 order is paid at
+  // once, without an invoice); redirect the buyer to `payment_url`.
   @Post()
   @DefaultResponse(
     OrderDetailResponseDto,
@@ -153,8 +152,8 @@ export class OrderController {
     };
   }
 
-  // Recovers a missed payment notification; rate-limited because Duitku
-  // blocks callers that check too often.
+  // Recovers a missed payment notification; rate-limited because
+  // gateways block callers that check too often.
   @Post(':id/check-payment')
   @HttpCode(HttpStatus.OK)
   @UseGuards(ClientAddressThrottlerGuard)

@@ -6,7 +6,6 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { DiscountCode } from '~/api/discount/entities/discount-code.entity';
-import { DuitkuClient } from '~/api/payment/duitku/duitku.client';
 import {
   OrderPaymentService,
   jakartaDate,
@@ -15,6 +14,12 @@ import {
   MINIMUM_PAYMENT_AMOUNT,
   PAYMENT_EXPIRY_MINUTES,
 } from '~/api/payment/payment.constants';
+import { providerOf } from '~/api/payment/payment-gateway';
+import { PaymentGateways } from '~/api/payment/payment-gateways.service';
+import {
+  PaymentOption,
+  toPaymentOptionResponse,
+} from '~/api/payment/payment-options';
 import { User } from '~/api/user/entities/user.entity';
 import { CouponUsage } from '~/api/voucher/entities/coupon-usage.entity';
 import { VoucherService } from '~/api/voucher/voucher.service';
@@ -35,7 +40,7 @@ export class CheckoutService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly quotes: CheckoutQuoteService,
-    private readonly duitku: DuitkuClient,
+    private readonly gateways: PaymentGateways,
     private readonly payments: OrderPaymentService,
     private readonly orders: OrderService,
     private readonly vouchers: VoucherService,
@@ -56,6 +61,9 @@ export class CheckoutService {
     return {
       data: {
         ...toPreview(pricing, rejectedCodes),
+        payment_options: this.gateways
+          .options(pricing.total, pricing.platformFeeTotal)
+          .map(toPaymentOptionResponse),
         claimed_vouchers: vouchers.claimed,
         recommended_vouchers: vouchers.recommended,
       },
@@ -64,7 +72,7 @@ export class CheckoutService {
   }
 
   /**
-   * Creates one pending order with its codes reserved, then opens the Duitku
+   * Creates one pending order with its codes reserved, then opens the gateway
    * invoice outside the transaction. A Rp0 order is paid at once without the
    * gateway. If the invoice cannot be created, the order fails and releases
    * its codes.
@@ -73,23 +81,26 @@ export class CheckoutService {
     const user = await this.dataSource.manager.findOneByOrFail(User, {
       id: userId,
     });
-    const { order, pricing } = await this.dataSource.transaction((manager) =>
-      this.createOrder(manager, userId, request),
+    const { order, pricing, option } = await this.dataSource.transaction(
+      (manager) => this.createOrder(manager, userId, request),
     );
 
     if (order.status === OrderStatus.PENDING) {
       try {
-        const invoice = await this.duitku.createInvoice({
-          returnParams: { order_id: order.id },
-          orderNumber: order.orderNumber,
-          amount: pricing.total,
-          productDetails: `Pintar Pintar ${order.orderNumber}: ${pricing.items
-            .map((item) => item.title)
-            .join(', ')}`,
-          email: user.email,
-          customerName: user.name,
-          items: invoiceLines(pricing),
-        });
+        const invoice = await this.gateways
+          .of(providerOf(order))
+          .createInvoice({
+            returnParams: { order_id: order.id },
+            orderNumber: order.orderNumber,
+            amount: Number(order.totalAmount),
+            productDetails: `Pintar Pintar ${order.orderNumber}: ${pricing.items
+              .map((item) => item.title)
+              .join(', ')}`,
+            email: user.email,
+            customerName: user.name,
+            items: invoiceLines(pricing, option?.fee),
+            channels: option?.channels,
+          });
         await this.dataSource.manager.update(
           Order,
           { id: order.id },
@@ -116,8 +127,8 @@ export class CheckoutService {
   }
 
   /**
-   * Asks Duitku for the status of the buyer's unpaid order, recovering a
-   * missed callback. A success is applied exactly like a verified callback;
+   * Asks the order's gateway for the status of the buyer's unpaid order,
+   * recovering a missed callback. A success is applied exactly like a verified callback;
    * pending and failed results leave the order unchanged.
    */
   async checkPayment(userId: string, orderId: string) {
@@ -127,15 +138,17 @@ export class CheckoutService {
         id: orderId,
       });
       if (invoiced.paymentGatewayRef) {
-        const status = await this.duitku.checkStatus(order.order_number);
-        if (status.statusCode === '00') {
+        const provider = providerOf(invoiced);
+        const status = await this.gateways.of(provider).checkStatus({
+          number: order.order_number,
+          reference: invoiced.paymentGatewayRef,
+        });
+        if (status.paid) {
           await this.payments.applyGatewayResult({
+            ...status,
+            provider,
             orderNumber: order.order_number,
-            resultCode: '00',
             amount: status.amount ?? String(order.total_amount),
-            reference: status.reference,
-            paymentMethod: null,
-            settlementDate: null,
           });
         }
       }
@@ -150,7 +163,11 @@ export class CheckoutService {
     manager: EntityManager,
     userId: string,
     request: CheckoutRequestDto,
-  ): Promise<{ order: Order; pricing: PricingResult }> {
+  ): Promise<{
+    order: Order;
+    pricing: PricingResult;
+    option: PaymentOption | null;
+  }> {
     // One checkout per buyer at a time, so two quick submissions cannot
     // both pass the "already awaiting payment" check.
     await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
@@ -159,7 +176,7 @@ export class CheckoutService {
     const quote = await this.quotes.quote(manager, userId, request, {
       lockCodes: true,
     });
-    const { pricing } = quote;
+    let { pricing } = quote;
     await assertNotAwaitingPayment(manager, userId, quote.references);
 
     if (pricing.total > 0 && pricing.total < MINIMUM_PAYMENT_AMOUNT) {
@@ -167,7 +184,16 @@ export class CheckoutService {
         `The minimum payment is Rp${MINIMUM_PAYMENT_AMOUNT}`,
       );
     }
-    if (pricing.total > 0) this.duitku.requireConfig();
+    if (pricing.total > 0) this.gateways.current.assertConfigured();
+    const option =
+      pricing.total > 0
+        ? this.gateways.choose(
+            pricing.total,
+            request.payment_option,
+            pricing.platformFeeTotal,
+          )
+        : null;
+    pricing = withOption(pricing, option);
 
     const orderNumber = await nextOrderNumber(manager);
     const inserted = await manager
@@ -179,7 +205,9 @@ export class CheckoutService {
         orderNumber,
         couponId: quote.voucher?.id ?? null,
         discountCodeId: quote.discountCode?.id ?? null,
-        totalAmount: String(pricing.total),
+        totalAmount: String(option?.total ?? pricing.total),
+        paymentFeeAmount: String(option?.fee ?? 0),
+        paymentProvider: pricing.total > 0 ? this.gateways.provider : null,
         discountAmount: String(pricing.discountTotal),
         platformFeeAmount: String(pricing.platformFeeTotal),
         status: OrderStatus.PENDING,
@@ -231,7 +259,7 @@ export class CheckoutService {
         settlementDate: await jakartaDate(manager),
       });
     }
-    return { order, pricing };
+    return { order, pricing, option };
   }
 }
 
@@ -264,10 +292,34 @@ async function assertNotAwaitingPayment(
   }
 }
 
-// Duitku's item details must sum to the payment amount: each item at its
-// price after discounts, then the platform fee the buyer pays.
+/**
+ * The pricing with the platform fees the chosen option lets the buyer pay. On
+ * QRIS that is none, so the merchant becomes the payer of every item, whatever
+ * its setting; its net income follows from the stored payer.
+ */
+export function withOption(
+  pricing: PricingResult,
+  option: PaymentOption | null,
+): PricingResult {
+  if (!option || option.platformFee === pricing.platformFeeTotal) {
+    return pricing;
+  }
+  return {
+    ...pricing,
+    items: pricing.items.map((item) => ({
+      ...item,
+      platformFeePaidBy: 'merchant',
+    })),
+    platformFeeTotal: 0,
+    total: pricing.total - pricing.platformFeeTotal,
+  };
+}
+
+// The gateway's item lines must sum to the payment amount: each item at its
+// price after discounts, then the platform fee and payment fee the buyer pays.
 export function invoiceLines(
   pricing: PricingResult,
+  paymentFee = 0,
 ): Array<{ name: string; price: number }> {
   return [
     ...pricing.items.map((item) => ({
@@ -275,6 +327,7 @@ export function invoiceLines(
       price: item.price - item.discountAmount,
     })),
     { name: 'Biaya layanan', price: pricing.platformFeeTotal },
+    { name: 'Biaya pembayaran', price: paymentFee },
   ].filter((line) => line.price > 0);
 }
 
@@ -298,7 +351,7 @@ function toPreview(
   rejectedCodes: RejectedCode[],
 ): Omit<
   CheckoutPreviewResponseDto,
-  'claimed_vouchers' | 'recommended_vouchers'
+  'claimed_vouchers' | 'recommended_vouchers' | 'payment_options'
 > {
   return {
     items: pricing.items.map((item) => ({

@@ -13,13 +13,19 @@ import {
   Post,
   Req,
   ServiceUnavailableException,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle, ThrottlerException } from '@nestjs/throttler';
 import { Public } from '~/common/decorator/public.decorator';
 import {
   ArrayResponse,
   DefaultResponse,
 } from '~/common/decorator/response.decorator';
+import {
+  ClientAddressThrottlerGuard,
+  TOO_MANY_REQUESTS_MESSAGE,
+} from '~/common/guard/client-address-throttler.guard';
 import {
   ProPlanResponseDto,
   ProSubscriptionResponseDto,
@@ -112,7 +118,35 @@ export class ProSubscriptionController {
     @Req() req: { user: { id: string } },
     @Body() body: ProSubscribeRequestDto,
   ) {
-    return this.checkoutService.checkout(req.user.id, body.plan_id);
+    return this.checkoutService.checkout(
+      req.user.id,
+      body.plan_id,
+      body.payment_option,
+    );
+  }
+
+  // Recovers a missed payment notification; rate-limited because gateways
+  // block callers that check too often.
+  @Post(':id/check-payment')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ClientAddressThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @DefaultResponse(
+    ProSubscriptionCheckoutResponseDto,
+    'Check payment success',
+    HttpStatus.OK,
+    [
+      new NotFoundException('Pro transaction not found'),
+      new ThrottlerException(TOO_MANY_REQUESTS_MESSAGE),
+      GATEWAY_UNAVAILABLE,
+      GATEWAY_NOT_CONFIGURED,
+    ],
+  )
+  checkPayment(
+    @Req() req: { user: { id: string } },
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.checkoutService.checkPayment(req.user.id, id);
   }
 
   @Post(':id/cancel')

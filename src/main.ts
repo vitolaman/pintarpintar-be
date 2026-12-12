@@ -10,6 +10,8 @@ import { configureHttpSurface } from './common/security/http-surface';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // DOKU signs the exact bytes of its notifications.
+    rawBody: true,
     logger: WinstonModule.createLogger({
       transports: [
         new Winston.transports.Console({

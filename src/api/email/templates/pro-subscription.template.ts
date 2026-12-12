@@ -21,6 +21,14 @@ import type { EmailTemplate } from './template';
 const planLabel = (pro: { plan_name: string; duration_months: number }) =>
   `${pro.plan_name} (${pro.duration_months} bulan)`;
 
+// Shown only when the total includes the gateway fee.
+const paymentFeeRow = (pro: {
+  payment_fee_amount?: number;
+}): Array<[string, string]> =>
+  pro.payment_fee_amount
+    ? [['Biaya pembayaran', rupiah(pro.payment_fee_amount)]]
+    : [];
+
 export const proAwaitingPayment: EmailTemplate<ProAwaitingPaymentEmail> = (
   pro,
 ) => {
@@ -38,6 +46,7 @@ export const proAwaitingPayment: EmailTemplate<ProAwaitingPaymentEmail> = (
       infoRows([
         ['Nomor transaksi', pro.transaction_number],
         ['Paket', planLabel(pro)],
+        ...paymentFeeRow(pro),
         ['Total pembayaran', rupiah(pro.total_amount)],
         ['Batas pembayaran', deadline],
       ]),
@@ -65,6 +74,7 @@ export const proPaid: EmailTemplate<ProPaidEmail> = (pro, link) => {
       infoRows([
         ['Nomor transaksi', pro.transaction_number],
         ['Paket', planLabel(pro)],
+        ...paymentFeeRow(pro),
         ['Total dibayar', rupiah(pro.total_amount)],
         ['Waktu pembayaran', wib(pro.paid_at)],
         ['Metode pembayaran', method],
@@ -95,6 +105,7 @@ export const proFailed: EmailTemplate<ProFailedEmail> = (pro, link) => {
       ),
       infoRows([
         ['Paket', planLabel(pro)],
+        ...paymentFeeRow(pro),
         ['Total pembayaran', rupiah(pro.total_amount)],
       ]),
       plain(

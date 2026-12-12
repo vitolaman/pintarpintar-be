@@ -7,9 +7,24 @@ import {
 import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
 import { PAYMENT_EXPIRY_MINUTES } from '../payment.constants';
+import {
+  Invoice,
+  InvoiceRequest,
+  PaymentGateway,
+  PaymentStatus,
+} from '../payment-gateway';
 import { requestSignature, statusSignature } from './duitku-signature';
 
 const REQUEST_TIMEOUT_MS = 15_000;
+
+// Duitku's status check names neither the channel nor the settlement date.
+const UNPAID: PaymentStatus = {
+  paid: false,
+  amount: null,
+  reference: null,
+  paymentMethod: null,
+  settlementDate: null,
+};
 
 interface DuitkuConfig {
   // POP API base, e.g. `https://api-sandbox.duitku.com/api`.
@@ -22,39 +37,13 @@ interface DuitkuConfig {
   returnUrl: string;
 }
 
-export interface InvoiceRequest {
-  // Query parameters added to the configured return URL so the payment page
-  // knows what was paid: `order_id` for an order, `type` and
-  // `subscription_id` for a Pro transaction.
-  returnParams: Record<string, string>;
-  orderNumber: string;
-  amount: number;
-  productDetails: string;
-  email: string;
-  customerName: string;
-  // Net line totals; they must sum to `amount`.
-  items: Array<{ name: string; price: number }>;
-}
-
-export interface Invoice {
-  reference: string;
-  paymentUrl: string;
-}
-
-// `00` success, `01` pending, `02` cancelled or failed.
-export interface TransactionStatus {
-  statusCode: string;
-  reference: string | null;
-  amount: string | null;
-}
-
 /**
  * Duitku POP client: opens invoices and checks transaction status. The
  * buyer chooses the payment method on Duitku's page, so none is sent.
  * Credentials never leave this class.
  */
 @Injectable()
-export class DuitkuClient {
+export class DuitkuClient implements PaymentGateway {
   private readonly logger = new Logger(DuitkuClient.name);
   private readonly http: AxiosInstance;
   private readonly config: DuitkuConfig | null;
@@ -74,16 +63,8 @@ export class DuitkuClient {
       : null;
   }
 
-  isConfigured(): boolean {
-    return this.config !== null;
-  }
-
-  get merchantCode(): string {
-    return this.requireConfig().merchantCode;
-  }
-
-  get apiKey(): string {
-    return this.requireConfig().apiKey;
+  assertConfigured(): void {
+    this.requireConfig();
   }
 
   requireConfig(): DuitkuConfig {
@@ -146,8 +127,9 @@ export class DuitkuClient {
     }
   }
 
-  async checkStatus(orderNumber: string): Promise<TransactionStatus> {
+  async checkStatus(payment: { number: string }): Promise<PaymentStatus> {
     const config = this.requireConfig();
+    const orderNumber = payment.number;
     try {
       const { data } = await this.http.post(
         config.statusUrl,
@@ -163,8 +145,10 @@ export class DuitkuClient {
         { headers: { Accept: 'application/json' } },
       );
       if (!data?.statusCode) throw new Error('missing statusCode');
+      // `00` success, `01` pending, `02` cancelled or failed.
       return {
-        statusCode: String(data.statusCode),
+        ...UNPAID,
+        paid: String(data.statusCode) === '00',
         reference: data.reference ?? null,
         amount: data.amount != null ? String(data.amount) : null,
       };
@@ -172,7 +156,7 @@ export class DuitkuClient {
       // A POP invoice has no transaction until the buyer picks a payment
       // method on Duitku's page, and Duitku answers 404 until then.
       if (axios.isAxiosError(error) && error.response?.status === 404) {
-        return { statusCode: '01', reference: null, amount: null };
+        return UNPAID;
       }
       this.logger.error(
         `Duitku status check for ${orderNumber} failed: ${describe(error)}`,

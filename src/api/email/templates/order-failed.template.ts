@@ -23,6 +23,7 @@ export const orderFailed: EmailTemplate<OrderClosedEmail> = (order, link) => {
       ),
       itemTable(order.items, {
         platformFee: order.platform_fee_amount,
+        paymentFee: order.payment_fee_amount,
         totalLabel: 'Total pesanan',
         total: order.total_amount,
       }),

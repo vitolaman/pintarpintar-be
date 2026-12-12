@@ -14,6 +14,7 @@ describe('OrderService', () => {
     totalAmount: '299000',
     discountAmount: '0',
     platformFeeAmount: '0',
+    paymentFeeAmount: '0',
   };
   let builder: Record<string, jest.Mock>;
   let query: jest.Mock;
@@ -180,14 +181,15 @@ describe('OrderService', () => {
     }
   });
 
-  it('reports the buyer-paid fee and a subtotal before it', async () => {
+  it('reports the buyer-paid fees and a subtotal before them', async () => {
     builder.getRawAndEntities.mockResolvedValueOnce({
       entities: [
         {
           ...order,
-          totalAmount: '184500',
+          totalAmount: '189495',
           discountAmount: '20000',
           platformFeeAmount: '4500',
+          paymentFeeAmount: '4995',
         },
       ],
       raw: [{ purchase_id: 'order-1', effective_status: 'paid' }],
@@ -200,7 +202,8 @@ describe('OrderService', () => {
       subtotal: 200000,
       discount_amount: 20000,
       platform_fee_amount: 4500,
-      total_amount: 184500,
+      payment_fee_amount: 4995,
+      total_amount: 189495,
     });
   });
 

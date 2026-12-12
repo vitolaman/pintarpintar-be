@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmpty, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
+import { IsEmpty, IsIn, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
+import {
+  PAYMENT_OPTIONS_DESCRIPTION,
+  PAYMENT_OPTION_DESCRIPTION,
+  PaymentOptionCode,
+  PaymentOptionResponseDto,
+  paymentOptionCodes,
+} from '~/api/payment/payment-options';
 
 // Pro has no discount codes yet. A code is refused rather than ignored, so a
 // merchant never expects a discount and is charged the full price.
@@ -29,6 +36,14 @@ export class ProSubscribeRequestDto {
   @IsOptional()
   @IsEmpty({ message: PRO_CODE_NOT_APPLICABLE })
   code?: string;
+
+  @ApiPropertyOptional({
+    enum: paymentOptionCodes,
+    description: PAYMENT_OPTION_DESCRIPTION,
+  })
+  @IsOptional()
+  @IsIn(paymentOptionCodes)
+  payment_option?: PaymentOptionCode;
 }
 
 export class ProSubscriptionCheckoutResponseDto {
@@ -57,8 +72,14 @@ export class ProSubscriptionCheckoutResponseDto {
   discount_amount: number;
 
   @ApiProperty({
+    example: 0,
+    description: 'Biaya pembayaran: the gateway fee the merchant pays',
+  })
+  payment_fee_amount: number;
+
+  @ApiProperty({
     example: 49000,
-    description: 'Total amount to pay in rupiah',
+    description: 'Total amount to pay in rupiah, including the payment fee',
   })
   total_amount: number;
 
@@ -71,13 +92,13 @@ export class ProSubscriptionCheckoutResponseDto {
 
   @ApiProperty({
     nullable: true,
-    description: 'Duitku invoice reference; use with checkout.process()',
+    description: "The gateway's reference of the payment",
   })
   payment_reference: string | null;
 
   @ApiProperty({
     nullable: true,
-    description: 'Duitku payment page URL',
+    description: "The gateway's payment page URL",
   })
   payment_url: string | null;
 
@@ -135,4 +156,10 @@ export class ProSubscriptionPreviewDto {
     example: 49000,
   })
   total_amount: number;
+
+  @ApiProperty({
+    type: [PaymentOptionResponseDto],
+    description: PAYMENT_OPTIONS_DESCRIPTION,
+  })
+  payment_options: PaymentOptionResponseDto[];
 }

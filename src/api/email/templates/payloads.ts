@@ -11,6 +11,9 @@ interface OrderEmail {
   // The platform fee the buyer pays (Biaya layanan); absent in emails
   // queued before the fee.
   platform_fee_amount?: number;
+  // The gateway fee the buyer pays (Biaya pembayaran); absent in emails
+  // queued before it.
+  payment_fee_amount?: number;
   total_amount: number;
 }
 
@@ -126,6 +129,7 @@ interface ProSubscriptionEmail {
   owner_name: string;
   plan_name: string;
   duration_months: number;
+  payment_fee_amount?: number;
   total_amount: number;
 }
 

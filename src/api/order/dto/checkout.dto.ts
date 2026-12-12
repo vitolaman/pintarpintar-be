@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -15,6 +16,13 @@ import {
   CatalogItemRefDto,
   catalogItemTypes,
 } from '~/common/catalog/catalog-item';
+import {
+  PAYMENT_OPTIONS_DESCRIPTION,
+  PAYMENT_OPTION_DESCRIPTION,
+  PaymentOptionCode,
+  PaymentOptionResponseDto,
+  paymentOptionCodes,
+} from '~/api/payment/payment-options';
 import { OrderStatus } from '../entities/order.entity';
 import {
   CodeRejectionReason,
@@ -49,6 +57,14 @@ export class CheckoutRequestDto {
   @IsNotEmpty({ each: true })
   @MaxLength(32, { each: true })
   codes?: string[];
+
+  @ApiPropertyOptional({
+    enum: paymentOptionCodes,
+    description: PAYMENT_OPTION_DESCRIPTION,
+  })
+  @IsOptional()
+  @IsIn(paymentOptionCodes)
+  payment_option?: PaymentOptionCode;
 }
 
 export class CheckoutItemResponseDto {
@@ -154,6 +170,12 @@ export class CheckoutPreviewResponseDto {
       "The other usable vouchers of the selected items' merchants, newest first",
   })
   recommended_vouchers: PublicVoucherResponseDto[];
+
+  @ApiProperty({
+    type: [PaymentOptionResponseDto],
+    description: PAYMENT_OPTIONS_DESCRIPTION,
+  })
+  payment_options: PaymentOptionResponseDto[];
 }
 
 export class OrderCodeResponseDto {
@@ -189,7 +211,7 @@ export class OrderDetailResponseDto {
   @ApiProperty({
     nullable: true,
     example: 'BC',
-    description: 'Duitku payment channel code',
+    description: 'Payment channel code of the gateway',
   })
   payment_method: string | null;
 
@@ -217,21 +239,27 @@ export class OrderDetailResponseDto {
   platform_fee_amount: number;
 
   @ApiProperty({
+    example: 0,
+    description: 'Biaya pembayaran: the gateway fee the buyer pays',
+  })
+  payment_fee_amount: number;
+
+  @ApiProperty({
     example: 548000,
-    description: 'Amount to pay: subtotal − discount + platform fee',
+    description:
+      'Amount to pay: subtotal − discount + platform fee + payment fee',
   })
   total_amount: number;
 
   @ApiProperty({
     nullable: true,
-    description:
-      'Duitku reference for `checkout.process(reference)`; only while payable',
+    description: "The gateway's reference of the payment; only while payable",
   })
   payment_reference: string | null;
 
   @ApiProperty({
     nullable: true,
-    description: 'Duitku payment page; only while payable',
+    description: "The gateway's payment page; only while payable",
   })
   payment_url: string | null;
 }

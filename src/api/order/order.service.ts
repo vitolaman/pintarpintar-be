@@ -110,6 +110,7 @@ export class OrderService {
     const total = Number(order.totalAmount);
     const discount = Number(order.discountAmount);
     const platformFee = Number(order.platformFeeAmount);
+    const paymentFee = Number(order.paymentFeeAmount);
     return {
       id: order.id,
       order_number: order.orderNumber,
@@ -133,9 +134,10 @@ export class OrderService {
         discount_amount: Number(item.discount_amount),
       })),
       codes,
-      subtotal: total + discount - platformFee,
+      subtotal: total + discount - platformFee - paymentFee,
       discount_amount: discount,
       platform_fee_amount: platformFee,
+      payment_fee_amount: paymentFee,
       total_amount: total,
       payment_reference: payable ? order.paymentGatewayRef : null,
       payment_url: payable ? order.paymentUrl : null,

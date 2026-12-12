@@ -62,7 +62,7 @@ export class CheckoutService {
       data: {
         ...toPreview(pricing, rejectedCodes),
         payment_options: this.gateways
-          .options(pricing.total)
+          .options(pricing.total, pricing.platformFeeTotal)
           .map(toPaymentOptionResponse),
         claimed_vouchers: vouchers.claimed,
         recommended_vouchers: vouchers.recommended,
@@ -176,7 +176,7 @@ export class CheckoutService {
     const quote = await this.quotes.quote(manager, userId, request, {
       lockCodes: true,
     });
-    const { pricing } = quote;
+    let { pricing } = quote;
     await assertNotAwaitingPayment(manager, userId, quote.references);
 
     if (pricing.total > 0 && pricing.total < MINIMUM_PAYMENT_AMOUNT) {
@@ -187,8 +187,13 @@ export class CheckoutService {
     if (pricing.total > 0) this.gateways.current.assertConfigured();
     const option =
       pricing.total > 0
-        ? this.gateways.choose(pricing.total, request.payment_option)
+        ? this.gateways.choose(
+            pricing.total,
+            request.payment_option,
+            pricing.platformFeeTotal,
+          )
         : null;
+    pricing = withOption(pricing, option);
 
     const orderNumber = await nextOrderNumber(manager);
     const inserted = await manager
@@ -285,6 +290,29 @@ async function assertNotAwaitingPayment(
       details: { order_id: pending.id },
     });
   }
+}
+
+/**
+ * The pricing with the platform fees the chosen option lets the buyer pay. On
+ * QRIS that is none, so the merchant becomes the payer of every item, whatever
+ * its setting; its net income follows from the stored payer.
+ */
+export function withOption(
+  pricing: PricingResult,
+  option: PaymentOption | null,
+): PricingResult {
+  if (!option || option.platformFee === pricing.platformFeeTotal) {
+    return pricing;
+  }
+  return {
+    ...pricing,
+    items: pricing.items.map((item) => ({
+      ...item,
+      platformFeePaidBy: 'merchant',
+    })),
+    platformFeeTotal: 0,
+    total: pricing.total - pricing.platformFeeTotal,
+  };
 }
 
 // The gateway's item lines must sum to the payment amount: each item at its

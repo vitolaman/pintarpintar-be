@@ -146,19 +146,16 @@ describe('CheckoutQuoteService items', () => {
     expect(result.pricing.subtotal).toBe(600000);
   });
 
-  it("takes who pays the fee from the item's merchant", async () => {
+  it('never reads who pays the fee, and keeps it out of the total', async () => {
     const result = await quote([{ id: classId }, { id: productId }]);
     expect(result.pricing.items).toMatchObject([
-      { platformFeePaidBy: 'buyer', platformFee: 12500 },
-      { platformFeePaidBy: 'buyer', platformFee: 2500 },
+      { platformFee: 12500 },
+      { platformFee: 2500 },
     ]);
-    expect(result.pricing).toMatchObject({
-      platformFeeTotal: 15000,
-      total: 615000,
-    });
-    expect(query).toHaveBeenCalledWith(
-      expect.stringContaining('platform_fee_paid_by FROM merchants'),
-      [['merchant-id']],
+    expect(result.pricing.total).toBe(600000);
+    expect(query).not.toHaveBeenCalledWith(
+      expect.stringContaining('platform_fee_paid_by'),
+      expect.anything(),
     );
   });
 

@@ -41,24 +41,6 @@ describe('paymentOptionsFor', () => {
     }
   });
 
-  it('charges a QRIS buyer no platform fee, and other buyers theirs', () => {
-    const options = Object.fromEntries(
-      paymentOptionsFor(102_500, 2_500).map((o) => [o.code, o]),
-    );
-    expect(options.qris).toMatchObject({
-      fee: 0,
-      platformFee: 0,
-      total: 100_000,
-    });
-    expect(options.va_bca).toMatchObject({
-      fee: 4_995,
-      platformFee: 2_500,
-      total: 107_495,
-    });
-    // DOKU takes its percentage from everything paid, the platform fee too.
-    expect(options.dana.fee).toBe(1_736);
-  });
-
   it('leaves out an option whose limit the total passes', () => {
     expect(fees(10_000_000)).toHaveProperty('qris', 0);
     expect(fees(10_000_001)).not.toHaveProperty('qris');

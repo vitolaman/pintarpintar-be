@@ -35,7 +35,10 @@ export interface MerchantNewSaleEmail {
   owner_name: string;
   store_name: string;
   paid_at: string;
+  // Each at its price after discounts. Emails queued before
+  // `platform_fee_total` hold the net here.
   items: EmailLine[];
+  platform_fee_total?: number;
   net_total: number;
   // YYYY-MM-DD in Asia/Jakarta.
   settlement_date: string | null;

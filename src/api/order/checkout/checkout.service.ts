@@ -24,6 +24,7 @@ import { User } from '~/api/user/entities/user.entity';
 import { CouponUsage } from '~/api/voucher/entities/coupon-usage.entity';
 import { VoucherService } from '~/api/voucher/voucher.service';
 import { CatalogItemColumns } from '~/common/catalog/catalog-item';
+import { PLATFORM_FEE_PAYER } from '~/common/pricing/platform-fee';
 import {
   CheckoutPreviewResponseDto,
   CheckoutRequestDto,
@@ -62,7 +63,7 @@ export class CheckoutService {
       data: {
         ...toPreview(pricing, rejectedCodes),
         payment_options: this.gateways
-          .options(pricing.total, pricing.platformFeeTotal)
+          .options(pricing.total)
           .map(toPaymentOptionResponse),
         claimed_vouchers: vouchers.claimed,
         recommended_vouchers: vouchers.recommended,
@@ -176,7 +177,7 @@ export class CheckoutService {
     const quote = await this.quotes.quote(manager, userId, request, {
       lockCodes: true,
     });
-    let { pricing } = quote;
+    const { pricing } = quote;
     await assertNotAwaitingPayment(manager, userId, quote.references);
 
     if (pricing.total > 0 && pricing.total < MINIMUM_PAYMENT_AMOUNT) {
@@ -187,13 +188,8 @@ export class CheckoutService {
     if (pricing.total > 0) this.gateways.current.assertConfigured();
     const option =
       pricing.total > 0
-        ? this.gateways.choose(
-            pricing.total,
-            request.payment_option,
-            pricing.platformFeeTotal,
-          )
+        ? this.gateways.choose(pricing.total, request.payment_option)
         : null;
-    pricing = withOption(pricing, option);
 
     const orderNumber = await nextOrderNumber(manager);
     const inserted = await manager
@@ -209,7 +205,6 @@ export class CheckoutService {
         paymentFeeAmount: String(option?.fee ?? 0),
         paymentProvider: pricing.total > 0 ? this.gateways.provider : null,
         discountAmount: String(pricing.discountTotal),
-        platformFeeAmount: String(pricing.platformFeeTotal),
         status: OrderStatus.PENDING,
         expiresAt: () => `now() + interval '${PAYMENT_EXPIRY_MINUTES} minutes'`,
       })
@@ -224,7 +219,7 @@ export class CheckoutService {
         priceAtPurchase: String(item.price),
         discountAmount: String(item.discountAmount),
         platformFeeAmount: String(item.platformFee),
-        platformFeePaidBy: item.platformFeePaidBy,
+        platformFeePaidBy: PLATFORM_FEE_PAYER,
       })),
     );
 
@@ -292,31 +287,8 @@ async function assertNotAwaitingPayment(
   }
 }
 
-/**
- * The pricing with the platform fees the chosen option lets the buyer pay. On
- * QRIS that is none, so the merchant becomes the payer of every item, whatever
- * its setting; its net income follows from the stored payer.
- */
-export function withOption(
-  pricing: PricingResult,
-  option: PaymentOption | null,
-): PricingResult {
-  if (!option || option.platformFee === pricing.platformFeeTotal) {
-    return pricing;
-  }
-  return {
-    ...pricing,
-    items: pricing.items.map((item) => ({
-      ...item,
-      platformFeePaidBy: 'merchant',
-    })),
-    platformFeeTotal: 0,
-    total: pricing.total - pricing.platformFeeTotal,
-  };
-}
-
 // The gateway's item lines must sum to the payment amount: each item at its
-// price after discounts, then the platform fee and payment fee the buyer pays.
+// price after discounts, then the payment fee the buyer pays.
 export function invoiceLines(
   pricing: PricingResult,
   paymentFee = 0,
@@ -326,7 +298,6 @@ export function invoiceLines(
       name: item.title,
       price: item.price - item.discountAmount,
     })),
-    { name: 'Biaya layanan', price: pricing.platformFeeTotal },
     { name: 'Biaya pembayaran', price: paymentFee },
   ].filter((line) => line.price > 0);
 }
@@ -377,7 +348,6 @@ function toPreview(
     })),
     subtotal: pricing.subtotal,
     discount_amount: pricing.discountTotal,
-    platform_fee_amount: pricing.platformFeeTotal,
     total_amount: pricing.total,
   };
 }

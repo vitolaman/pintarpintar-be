@@ -68,6 +68,15 @@ describe('DokuClient', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it.each([
+    'api-sandbox.doku.com',
+    'https://',
+    '"https://api-sandbox.doku.com"',
+    'https://api-sandbox.doku.com/checkout',
+  ])('stops startup on the address %j and names the setting', (address) => {
+    expect(() => client({ DOKU_API_URL: address })).toThrow(/DOKU_API_URL/);
+  });
+
   it('opens a payment page with a signed request', async () => {
     request.mockResolvedValueOnce({
       data: { response: { payment: { url: 'https://doku.test/pay' } } },

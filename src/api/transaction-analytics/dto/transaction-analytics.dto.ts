@@ -28,6 +28,33 @@ export class DailyTransactionResponseDto {
   @ApiProperty() total_transactions: number;
   @ApiProperty({ example: '125000.00', description: 'Exact IDR amount' })
   total_nominal: string;
+
+  @ApiProperty({
+    example: '0',
+    description:
+      'Part of the nominal owed to merchants, after the platform fee',
+  })
+  merchant_income: string;
+
+  @ApiProperty({
+    example: '0',
+    description: 'Part of the nominal kept as the 2.5% platform fee',
+  })
+  platform_fees: string;
+
+  @ApiProperty({
+    example: '0',
+    description: 'Part of the nominal paid for Pro plans',
+  })
+  pro_income: string;
+
+  @ApiProperty({
+    example: '0',
+    description:
+      'Payment fees buyers paid; the gateway deducts its own fee before settlement',
+  })
+  payment_fees: string;
+
   @ApiProperty({ type: [DailyTransactionPointDto] })
   days: DailyTransactionPointDto[];
 }

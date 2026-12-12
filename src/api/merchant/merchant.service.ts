@@ -31,6 +31,8 @@ import {
   BalanceHistoryQueryDto,
   BalanceHistoryType,
 } from './dto/balance-history.dto';
+import { MINIMUM_WITHDRAWAL, WITHDRAWAL_FEE } from './dto/withdrawal.dto';
+import { PLATFORM_FEE_PAYER } from '~/common/pricing/platform-fee';
 import {
   LANDING_SECTIONS,
   assertLayoutItemsOwned,
@@ -253,6 +255,8 @@ export class MerchantService {
         clearing_balance: earningBalance - settledBalance,
         lifetime_earnings: Number(wallet.lifetimeEarnings),
         total_withdrawn: Number(withdrawn.total),
+        withdrawal_fee: WITHDRAWAL_FEE,
+        minimum_withdrawal: MINIMUM_WITHDRAWAL,
       },
       responseMessage: 'Get merchant wallet success',
     };
@@ -311,8 +315,6 @@ export class MerchantService {
       }
 
       if (input.store_name !== undefined) merchant.storeName = input.store_name;
-      if (input.platform_fee_paid_by !== undefined)
-        merchant.platformFeePaidBy = input.platform_fee_paid_by;
       if (input.store_description !== undefined) {
         merchant.storeDescription =
           input.store_description === null
@@ -576,7 +578,7 @@ export class MerchantService {
         'merchant.store_description AS store_description',
         'merchant.status AS status',
         'merchant.storage_level AS storage_level',
-        'merchant.platform_fee_paid_by AS platform_fee_paid_by',
+        `'${PLATFORM_FEE_PAYER}' AS platform_fee_paid_by`,
         'profile.slug AS slug',
         'user_profile.phone AS phone',
         'profile.tagline AS tagline',

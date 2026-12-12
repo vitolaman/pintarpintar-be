@@ -5,8 +5,8 @@ import {
   merchantProductTypes,
 } from '../merchant-onboarding';
 import {
+  PLATFORM_FEE_PAYER,
   PlatformFeePayer,
-  platformFeePayers,
 } from '~/common/pricing/platform-fee';
 
 export class MerchantLandingResponseDto {
@@ -65,9 +65,9 @@ export class MerchantResponseDto {
   storage_level: string;
 
   @ApiProperty({
-    enum: platformFeePayers,
+    enum: [PLATFORM_FEE_PAYER],
     description:
-      "Who pays the 2.5% platform fee: `merchant` (default; deducted from the net) or `buyer` (added to the buyer's total)",
+      'Who pays the 2.5% platform fee: always `merchant` (deducted from the net of every sale)',
   })
   platform_fee_paid_by: PlatformFeePayer;
 

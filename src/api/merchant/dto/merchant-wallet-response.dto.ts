@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { MerchantStorageLevel } from '../entities/merchant.entity';
+import { MINIMUM_WITHDRAWAL, WITHDRAWAL_FEE } from './withdrawal.dto';
 
 export class MerchantWalletResponseDto {
   @ApiProperty()
@@ -37,4 +38,13 @@ export class MerchantWalletResponseDto {
     description: 'Sum of successful withdrawals (Total Berhasil Ditarik)',
   })
   total_withdrawn: number;
+
+  @ApiProperty({
+    example: WITHDRAWAL_FEE,
+    description: 'Admin fee taken from each withdrawal, in rupiah',
+  })
+  withdrawal_fee: number;
+
+  @ApiProperty({ example: MINIMUM_WITHDRAWAL })
+  minimum_withdrawal: number;
 }

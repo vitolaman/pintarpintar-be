@@ -30,7 +30,7 @@ import {
 } from '../checkout/checkout-pricing';
 
 const PLATFORM_FEE_DESCRIPTION =
-  'Biaya layanan: the 2.5% platform fees the buyer pays, for items whose merchant passes the fee on; 0 when every merchant absorbs it';
+  'Biaya layanan: the platform fee the buyer paid; only on orders from before 2026-12-12, 0 on every other';
 
 export class CheckoutRequestDto {
   @ApiProperty({
@@ -148,12 +148,9 @@ export class CheckoutPreviewResponseDto {
   @ApiProperty({ example: 50000 })
   discount_amount: number;
 
-  @ApiProperty({ example: 0, description: PLATFORM_FEE_DESCRIPTION })
-  platform_fee_amount: number;
-
   @ApiProperty({
     example: 548000,
-    description: 'Amount to pay: subtotal − discount + platform fee',
+    description: 'Subtotal − discount, before a payment fee',
   })
   total_amount: number;
 

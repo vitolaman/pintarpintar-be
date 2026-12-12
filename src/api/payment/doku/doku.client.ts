@@ -57,6 +57,12 @@ export class DokuClient implements PaymentGateway {
       callbackUrl: configService.get<string>('PAYMENT_CALLBACK_URL'),
       returnUrl: configService.get<string>('PAYMENT_RETURN_URL'),
     };
+    // Fails at startup, not at the first buyer's checkout.
+    if (values.apiUrl && !/^https?:\/\/[^/\s]+\/?$/.test(values.apiUrl)) {
+      throw new Error(
+        'DOKU_API_URL must be a full address such as https://api-sandbox.doku.com',
+      );
+    }
     this.config = Object.values(values).every(Boolean)
       ? (values as DokuConfig)
       : null;

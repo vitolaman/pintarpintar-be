@@ -16,6 +16,7 @@ describe('PaymentGateways', () => {
     expect(gateways().current).toBe(duitku);
     expect(gateways(' ').current).toBe(duitku);
     expect(gateways('doku').current).toBe(doku);
+    expect(gateways(' DOKU ').current).toBe(doku);
   });
 
   it('stops startup on an unknown provider and names the setting', () => {

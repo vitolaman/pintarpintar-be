@@ -13,6 +13,10 @@ describe('TransactionAnalyticsService', () => {
         total_nominal: '100.25',
         month_transactions: 2,
         month_nominal: '100.25',
+        merchant_income: '48.75',
+        platform_fees: '1.25',
+        pro_income: '49.00',
+        payment_fees: '1.25',
       },
       {
         date: '2026-11-02',
@@ -31,6 +35,10 @@ describe('TransactionAnalyticsService', () => {
       timezone: 'Asia/Jakarta',
       total_transactions: 2,
       total_nominal: '100.25',
+      merchant_income: '48.75',
+      platform_fees: '1.25',
+      pro_income: '49.00',
+      payment_fees: '1.25',
       days: [
         { date: '2026-11-01', total_transactions: 2, total_nominal: '100.25' },
         { date: '2026-11-02', total_transactions: 0, total_nominal: '0' },

@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
+  Equals,
   IsArray,
   IsEmail,
   IsOptional,
@@ -13,7 +14,6 @@ import {
 } from 'class-validator';
 import {
   ClearableText,
-  EnumInput,
   FormLabel,
   NumberInput,
   PhoneInput,
@@ -22,8 +22,8 @@ import {
 import { OptionalNotNull } from '~/common/decorator/optional-not-null.decorator';
 import { assetFieldDescription } from '~/api/file-asset/asset-purpose-rules';
 import {
+  PLATFORM_FEE_PAYER,
   PlatformFeePayer,
-  platformFeePayers,
 } from '~/common/pricing/platform-fee';
 import {
   MERCHANT_FORM_LABEL_MAX_LENGTH,
@@ -75,11 +75,15 @@ export class UpdateMerchantProfileDto {
   @ProductTypesInput({ optional: true })
   product_types?: MerchantProductType[];
 
-  @EnumInput(platformFeePayers, {
-    presence: 'optional',
-    example: 'buyer',
+  @ApiPropertyOptional({
+    enum: [PLATFORM_FEE_PAYER],
+    deprecated: true,
     description:
-      'Who pays the 2.5% platform fee of new checkouts: `merchant` (deducted from the merchant\'s net) or `buyer` (added to the buyer\'s total as "Biaya layanan"); orders already created keep theirs',
+      'The merchant always pays the 2.5% platform fee; any other value is a 400. Accepted only for older clients',
+  })
+  @OptionalNotNull()
+  @Equals(PLATFORM_FEE_PAYER, {
+    message: 'The platform fee is always paid by the merchant',
   })
   platform_fee_paid_by?: PlatformFeePayer;
 

@@ -19,13 +19,17 @@ export class TransactionAnalyticsService {
          SELECT ($1::text || '-01')::date AS first_day,
                 (($1::text || '-01')::date + interval '1 month')::date AS next_month
        ), payments AS (
-         SELECT COALESCE(paid_at, created_at) AS occurred_at, total_amount
+         SELECT COALESCE(paid_at, created_at) AS occurred_at, total_amount,
+                payment_fee_amount AS payment_fee, 0::numeric AS pro_price,
+                (SELECT COALESCE(sum(item.platform_fee_amount), 0) FROM order_items item
+                 WHERE item.order_id = orders.id AND item.deleted_at IS NULL) AS platform_fee
          FROM orders, bounds
          WHERE status = 'paid' AND deleted_at IS NULL
            AND COALESCE(paid_at, created_at) >= ((bounds.first_day::timestamp AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'UTC')
            AND COALESCE(paid_at, created_at) < ((bounds.next_month::timestamp AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'UTC')
          UNION ALL
-         SELECT COALESCE(paid_at, created_at), total_amount
+         SELECT COALESCE(paid_at, created_at), total_amount, payment_fee_amount,
+                total_amount - payment_fee_amount, 0
          FROM pro_transactions, bounds
          WHERE status = 'paid' AND deleted_at IS NULL
            AND COALESCE(paid_at, created_at) >= ((bounds.first_day::timestamp AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'UTC')
@@ -34,6 +38,13 @@ export class TransactionAnalyticsService {
          SELECT ((occurred_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta')::date AS day,
                 count(*)::integer AS total_transactions, sum(total_amount) AS total_nominal
          FROM payments GROUP BY 1
+       ), split AS (
+         -- Whose money it is; the four parts add up to the nominal.
+         SELECT COALESCE(sum(platform_fee), 0)::text AS platform_fees,
+                COALESCE(sum(payment_fee), 0)::text AS payment_fees,
+                COALESCE(sum(pro_price), 0)::text AS pro_income,
+                COALESCE(sum(total_amount - payment_fee - pro_price - platform_fee), 0)::text AS merchant_income
+         FROM payments
        ), days AS (
          SELECT generate_series(first_day::timestamp, (next_month - 1)::timestamp, interval '1 day')::date AS day
          FROM bounds
@@ -42,8 +53,9 @@ export class TransactionAnalyticsService {
               COALESCE(daily.total_transactions, 0)::integer AS total_transactions,
               COALESCE(daily.total_nominal, 0)::text AS total_nominal,
               sum(COALESCE(daily.total_transactions, 0)) OVER ()::integer AS month_transactions,
-              sum(COALESCE(daily.total_nominal, 0)) OVER ()::text AS month_nominal
-       FROM days LEFT JOIN daily ON daily.day = days.day ORDER BY days.day`,
+              sum(COALESCE(daily.total_nominal, 0)) OVER ()::text AS month_nominal,
+              split.*
+       FROM days CROSS JOIN split LEFT JOIN daily ON daily.day = days.day ORDER BY days.day`,
       [month],
     );
     const data: DailyTransactionResponseDto = {
@@ -51,6 +63,10 @@ export class TransactionAnalyticsService {
       timezone: JAKARTA,
       total_transactions: rows[0]?.month_transactions ?? 0,
       total_nominal: rows[0]?.month_nominal ?? '0',
+      merchant_income: rows[0]?.merchant_income ?? '0',
+      platform_fees: rows[0]?.platform_fees ?? '0',
+      pro_income: rows[0]?.pro_income ?? '0',
+      payment_fees: rows[0]?.payment_fees ?? '0',
       days: rows.map((row) => ({
         date: row.date,
         total_transactions: row.total_transactions,

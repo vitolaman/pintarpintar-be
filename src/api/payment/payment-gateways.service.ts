@@ -7,7 +7,11 @@ import {
   PaymentProvider,
   paymentProviders,
 } from './payment-gateway';
-import { PaymentOption, paymentOptionsFor } from './payment-options';
+import {
+  PaymentOption,
+  parseActiveChannels,
+  paymentOptionsFor,
+} from './payment-options';
 
 /**
  * Chooses the gateway: the configured one for new payments, and the stored
@@ -17,6 +21,9 @@ import { PaymentOption, paymentOptionsFor } from './payment-options';
 export class PaymentGateways {
   /** The provider of new payments. */
   readonly provider: PaymentProvider;
+
+  // The DOKU channels active on the account; null means every channel.
+  private readonly activeChannels: ReadonlySet<string> | null;
 
   constructor(
     config: ConfigService,
@@ -31,6 +38,9 @@ export class PaymentGateways {
       );
     }
     this.provider = provider as PaymentProvider;
+    this.activeChannels = parseActiveChannels(
+      config.get<string>('DOKU_PAYMENT_METHOD_TYPES'),
+    );
   }
 
   get current(): PaymentGateway {
@@ -42,11 +52,14 @@ export class PaymentGateways {
   }
 
   /**
-   * The ways to pay `total` with their fees. Empty on Duitku, whose own page
-   * offers the methods and adds the fee.
+   * The ways to pay `total` with their fees, limited to the channels active
+   * on the DOKU account. Empty on Duitku, whose own page offers the methods
+   * and adds the fee.
    */
   options(total: number): PaymentOption[] {
-    return this.provider === 'doku' ? paymentOptionsFor(total) : [];
+    return this.provider === 'doku'
+      ? paymentOptionsFor(total, this.activeChannels)
+      : [];
   }
 
   /**

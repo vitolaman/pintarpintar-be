@@ -42,7 +42,15 @@ import {
   ProCheckoutService,
 } from './pro-checkout.service';
 
-const GATEWAY_UNAVAILABLE = new BadGatewayException(
+// DOKU failures are 503 (Cloudflare replaces an origin 502 with its own
+// page); Duitku, kept for earlier payments, still answers 502.
+const GATEWAY_UNAVAILABLE = new ServiceUnavailableException(
+  'Payment gateway is unavailable',
+);
+const PAYMENT_METHOD_UNAVAILABLE = new ServiceUnavailableException(
+  'This payment method is not available right now',
+);
+const DUITKU_UNAVAILABLE = new BadGatewayException(
   'Payment gateway is unavailable',
 );
 const GATEWAY_NOT_CONFIGURED = new ServiceUnavailableException(
@@ -111,7 +119,9 @@ export class ProSubscriptionController {
       NotFoundException,
       new ConflictException(PRO_PAYMENT_WAITING),
       GATEWAY_UNAVAILABLE,
+      PAYMENT_METHOD_UNAVAILABLE,
       GATEWAY_NOT_CONFIGURED,
+      DUITKU_UNAVAILABLE,
     ],
   )
   async checkout(
@@ -140,6 +150,7 @@ export class ProSubscriptionController {
       new ThrottlerException(TOO_MANY_REQUESTS_MESSAGE),
       GATEWAY_UNAVAILABLE,
       GATEWAY_NOT_CONFIGURED,
+      DUITKU_UNAVAILABLE,
     ],
   )
   checkPayment(

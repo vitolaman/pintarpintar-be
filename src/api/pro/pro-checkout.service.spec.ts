@@ -57,7 +57,10 @@ describe('ProCheckoutService.checkout', () => {
         transaction: (work: (m: typeof manager) => unknown) => work(manager),
       } as unknown as DataSource,
       new PaymentGateways(
-        { get: () => provider } as unknown as ConfigService,
+        {
+          get: (key: string) =>
+            key === 'PAYMENT_PROVIDER' ? provider : undefined,
+        } as unknown as ConfigService,
         gateway as never,
         gateway as never,
       ),

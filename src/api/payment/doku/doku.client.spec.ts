@@ -1,8 +1,4 @@
-import {
-  BadGatewayException,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { createHash, createHmac } from 'node:crypto';
@@ -128,26 +124,51 @@ describe('DokuClient', () => {
     });
   });
 
+  // 503, because Cloudflare replaces an origin 502 with a page the browser
+  // cannot read.
+  const refusal = async () => {
+    const caught = await client()
+      .createInvoice(invoice)
+      .catch((e: unknown) => e);
+    expect(caught).toBeInstanceOf(ServiceUnavailableException);
+    return (caught as ServiceUnavailableException).getResponse();
+  };
+
   it.each([
     ['a refusal', () => httpError(400, { message: ['Invalid character'] })],
+    ['a server error', () => httpError(500, { message: ['Internal error'] })],
     [
       'a timeout',
       () => Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }),
     ],
-  ])('maps %s to 502 without logging a credential', async (_case, failure) => {
+  ])('maps %s to 503 without logging a credential', async (_case, failure) => {
     request.mockRejectedValueOnce(failure());
-    await expect(client().createInvoice(invoice)).rejects.toThrow(
-      BadGatewayException,
-    );
+    const body = await refusal();
+    expect(JSON.stringify(body)).toContain('Payment gateway is unavailable');
+    expect(JSON.stringify(body)).not.toContain('reason');
     const logged = JSON.stringify(error.mock.calls);
     expect(logged).toContain('ORD-20261212-0001');
     expect(logged).not.toMatch(/doku-secret|BRN-TEST|HMACSHA256|budi@/);
   });
 
+  it.each([
+    ['as DOKU sends it', { message: ['PAYMENT CHANNEL IS INACTIVE'] }],
+    [
+      'in an error object',
+      { error: { message: 'Payment channel is inactive' } },
+    ],
+  ])('names an inactive channel %s', async (_case, data) => {
+    request.mockRejectedValueOnce(httpError(400, data));
+    expect(await refusal()).toEqual({
+      message: 'This payment method is not available right now',
+      details: { reason: 'payment_method_unavailable' },
+    });
+  });
+
   it('refuses a response without a payment page', async () => {
     request.mockResolvedValueOnce({ data: { response: {} } });
-    await expect(client().createInvoice(invoice)).rejects.toThrow(
-      BadGatewayException,
+    expect(JSON.stringify(await refusal())).toContain(
+      'Payment gateway is unavailable',
     );
   });
 
@@ -209,7 +230,14 @@ describe('DokuClient', () => {
     it('refuses a status of another payment', async () => {
       request.mockResolvedValueOnce(status('SUCCESS', 'ORD-20261212-0002'));
       await expect(client().checkStatus(payment)).rejects.toThrow(
-        BadGatewayException,
+        ServiceUnavailableException,
+      );
+    });
+
+    it('answers 503 when DOKU fails', async () => {
+      request.mockRejectedValueOnce(httpError(500, { message: ['down'] }));
+      await expect(client().checkStatus(payment)).rejects.toThrow(
+        'Payment gateway is unavailable',
       );
     });
   });

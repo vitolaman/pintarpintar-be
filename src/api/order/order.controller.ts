@@ -41,7 +41,15 @@ import {
 import { OrderService } from './order.service';
 
 const ORDER_NOT_FOUND = new NotFoundException('Order not found');
-const GATEWAY_UNAVAILABLE = new BadGatewayException(
+// DOKU failures are 503 (Cloudflare replaces an origin 502 with its own
+// page); Duitku, kept for earlier payments, still answers 502.
+const GATEWAY_UNAVAILABLE = new ServiceUnavailableException(
+  'Payment gateway is unavailable',
+);
+const PAYMENT_METHOD_UNAVAILABLE = new ServiceUnavailableException(
+  'This payment method is not available right now',
+);
+const DUITKU_UNAVAILABLE = new BadGatewayException(
   'Payment gateway is unavailable',
 );
 const GATEWAY_NOT_CONFIGURED = new ServiceUnavailableException(
@@ -109,7 +117,9 @@ export class OrderController {
         'Item <item id> is awaiting payment in order <order id>',
       ),
       GATEWAY_UNAVAILABLE,
+      PAYMENT_METHOD_UNAVAILABLE,
       GATEWAY_NOT_CONFIGURED,
+      DUITKU_UNAVAILABLE,
     ],
   )
   checkout(
@@ -167,6 +177,7 @@ export class OrderController {
       new ThrottlerException(TOO_MANY_REQUESTS_MESSAGE),
       GATEWAY_UNAVAILABLE,
       GATEWAY_NOT_CONFIGURED,
+      DUITKU_UNAVAILABLE,
     ],
   )
   checkPayment(

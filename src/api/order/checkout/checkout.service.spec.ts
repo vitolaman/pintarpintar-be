@@ -117,6 +117,7 @@ describe('CheckoutService', () => {
     expect(data.payment_options).toContainEqual({
       code: 'va_bca',
       label: 'BCA Virtual Account',
+      description: null,
       fee_amount: 4995,
       total_amount: 504995,
     });

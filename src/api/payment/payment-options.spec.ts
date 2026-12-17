@@ -1,5 +1,9 @@
 import { paymentChannelName } from './payment-methods';
-import { paymentOptionCodes, paymentOptionsFor } from './payment-options';
+import {
+  parseActiveChannels,
+  paymentOptionCodes,
+  paymentOptionsFor,
+} from './payment-options';
 
 const fees = (total: number) =>
   Object.fromEntries(
@@ -58,5 +62,93 @@ describe('paymentOptionsFor', () => {
     const names = channels.map((channel) => paymentChannelName(channel));
     expect(new Set(names).size).toBe(channels.length);
     for (const name of names) expect(name).not.toMatch(/_/);
+  });
+});
+
+describe('parseActiveChannels', () => {
+  it('means every channel when unset or blank', () => {
+    expect(parseActiveChannels(undefined)).toBeNull();
+    expect(parseActiveChannels('')).toBeNull();
+    expect(parseActiveChannels(' , ')).toBeNull();
+  });
+
+  it('reads a comma-separated list in any case and spacing', () => {
+    expect(
+      parseActiveChannels(' virtual_account_bri , QRIS,EMONEY_DANA '),
+    ).toEqual(new Set(['VIRTUAL_ACCOUNT_BRI', 'QRIS', 'EMONEY_DANA']));
+  });
+
+  it('names every unknown channel', () => {
+    expect(() =>
+      parseActiveChannels('VIRTUAL_ACCOUNT_BRI,VIRTUAL_ACCOUNT_BRII,GOPAY'),
+    ).toThrow(/unknown DOKU channels: VIRTUAL_ACCOUNT_BRII, GOPAY\./);
+  });
+});
+
+describe('payment option names', () => {
+  const vaOther = (channels: string | undefined) =>
+    paymentOptionsFor(10_000, parseActiveChannels(channels)).find(
+      (option) => option.code === 'va_other',
+    );
+
+  it('lists every bank of the other-bank virtual account', () => {
+    expect(vaOther(undefined)).toMatchObject({
+      label: 'Virtual Account bank lain',
+      description:
+        'Mandiri, BRI, BNI, BSI, Permata, CIMB Niaga, Danamon, dan bank lain',
+    });
+  });
+
+  it('lists only the active banks', () => {
+    expect(
+      vaOther(
+        'VIRTUAL_ACCOUNT_BANK_MANDIRI,VIRTUAL_ACCOUNT_BRI,VIRTUAL_ACCOUNT_DOKU',
+      ),
+    ).toMatchObject({
+      label: 'Virtual Account bank lain',
+      description: 'Mandiri, BRI, dan bank lain',
+      channels: [
+        'VIRTUAL_ACCOUNT_BANK_MANDIRI',
+        'VIRTUAL_ACCOUNT_BRI',
+        'VIRTUAL_ACCOUNT_DOKU',
+      ],
+    });
+    expect(vaOther('VIRTUAL_ACCOUNT_BRI,VIRTUAL_ACCOUNT_DOKU')).toMatchObject({
+      description: 'BRI dan bank lain',
+    });
+    expect(vaOther('VIRTUAL_ACCOUNT_BRI,VIRTUAL_ACCOUNT_BNI')).toMatchObject({
+      description: 'BRI dan BNI',
+    });
+  });
+
+  it('names the option after its only bank', () => {
+    expect(vaOther('VIRTUAL_ACCOUNT_BRI')).toMatchObject({
+      label: 'BRI Virtual Account',
+      description: null,
+    });
+  });
+
+  it('keeps the general name when only DOKU accepts any bank', () => {
+    expect(vaOther('VIRTUAL_ACCOUNT_DOKU')).toMatchObject({
+      label: 'Virtual Account bank lain',
+      description: null,
+    });
+  });
+
+  it('describes no other option', () => {
+    const others = paymentOptionsFor(10_000).filter(
+      (option) => option.code !== 'va_other',
+    );
+    expect(others.map((option) => option.description)).toEqual(
+      others.map(() => null),
+    );
+  });
+
+  it('leaves out every option without an active channel', () => {
+    expect(
+      paymentOptionsFor(10_000, parseActiveChannels('QRIS,EMONEY_DANA')).map(
+        (option) => option.code,
+      ),
+    ).toEqual(['qris', 'dana']);
   });
 });

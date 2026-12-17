@@ -5,9 +5,15 @@ import { PaymentGateways } from './payment-gateways.service';
 describe('PaymentGateways', () => {
   const duitku = { name: 'duitku' };
   const doku = { name: 'doku' };
-  const gateways = (provider?: string) =>
+  const gateways = (provider?: string, activeChannels?: string) =>
     new PaymentGateways(
-      { get: () => provider } as unknown as ConfigService,
+      {
+        get: (key: string) =>
+          ({
+            PAYMENT_PROVIDER: provider,
+            DOKU_PAYMENT_METHOD_TYPES: activeChannels,
+          })[key],
+      } as unknown as ConfigService,
       duitku as never,
       doku as never,
     );
@@ -48,5 +54,42 @@ describe('PaymentGateways', () => {
     expect(() => gateways('doku').choose(20_000_000, 'qris')).toThrow(
       BadRequestException,
     );
+  });
+
+  describe('with DOKU_PAYMENT_METHOD_TYPES', () => {
+    it('offers only the active methods, each with its active channels', () => {
+      const options = gateways('doku', 'VIRTUAL_ACCOUNT_BRI').options(10_000);
+      expect(options).toEqual([
+        expect.objectContaining({
+          code: 'va_other',
+          label: 'BRI Virtual Account',
+          description: null,
+          channels: ['VIRTUAL_ACCOUNT_BRI'],
+          fee: 4440,
+          total: 14_440,
+        }),
+      ]);
+    });
+
+    it('refuses an option with no active channel', () => {
+      const bri = gateways('doku', 'VIRTUAL_ACCOUNT_BRI');
+      expect(() => bri.choose(10_000, 'qris')).toThrow(
+        'Payment option qris is not available for this payment',
+      );
+      expect(bri.choose(10_000, 'va_other')?.channels).toEqual([
+        'VIRTUAL_ACCOUNT_BRI',
+      ]);
+    });
+
+    it('offers every method when unset or blank', () => {
+      expect(gateways('doku').options(10_000)).toHaveLength(7);
+      expect(gateways('doku', ' , ').options(10_000)).toHaveLength(7);
+    });
+
+    it('stops startup on an unknown channel and names it', () => {
+      expect(() => gateways('doku', 'VIRTUAL_ACCOUNT_BRII')).toThrow(
+        /DOKU_PAYMENT_METHOD_TYPES.*VIRTUAL_ACCOUNT_BRII/,
+      );
+    });
   });
 });

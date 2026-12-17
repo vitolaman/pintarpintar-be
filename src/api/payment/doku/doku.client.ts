@@ -1,5 +1,4 @@
 import {
-  BadGatewayException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -120,7 +119,9 @@ export class DokuClient implements PaymentGateway {
       this.logger.error(
         `DOKU payment for ${request.orderNumber} failed: ${describe(error)}`,
       );
-      throw new BadGatewayException('Payment gateway is unavailable');
+      throw isChannelInactive(error)
+        ? paymentMethodUnavailable()
+        : gatewayUnavailable();
     }
   }
 
@@ -155,7 +156,7 @@ export class DokuClient implements PaymentGateway {
       this.logger.error(
         `DOKU status check for ${payment.number} failed: ${describe(error)}`,
       );
-      throw new BadGatewayException('Payment gateway is unavailable');
+      throw gatewayUnavailable();
     }
   }
 
@@ -213,6 +214,30 @@ export class DokuClient implements PaymentGateway {
     });
     return data;
   }
+}
+
+// 503, not 502: Cloudflare replaces an origin 502 with its own page, which
+// the browser cannot read, so the buyer would only see a network error.
+function gatewayUnavailable(): ServiceUnavailableException {
+  return new ServiceUnavailableException('Payment gateway is unavailable');
+}
+
+// The reason lets the web ask the buyer to choose another method.
+function paymentMethodUnavailable(): ServiceUnavailableException {
+  return new ServiceUnavailableException({
+    message: 'This payment method is not available right now',
+    details: { reason: 'payment_method_unavailable' },
+  });
+}
+
+/** True when DOKU refused because none of the requested channels is active. */
+function isChannelInactive(error: unknown): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 400) {
+    return false;
+  }
+  const body = error.response.data;
+  const message = body?.error?.message ?? body?.message;
+  return /payment channel is inactive/i.test(String(message ?? ''));
 }
 
 // Logs DOKU's status and message only, never request headers.

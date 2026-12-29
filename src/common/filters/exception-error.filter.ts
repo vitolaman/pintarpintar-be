@@ -28,15 +28,16 @@ export class CustomHttpExceptionFilter implements ExceptionFilter {
   catch(exception: any, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse();
+    const unreadable = unreadableRequest(exception);
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+        : (unreadable?.status ?? HttpStatus.INTERNAL_SERVER_ERROR);
 
     const message =
       exception instanceof HttpException
         ? exception.getResponse()['message'] || exception.message
-        : 'Internal server error';
+        : (unreadable?.message ?? 'Internal server error');
 
     // One readable message for a toast; validation failures also list every
     // reason in `errors`.
@@ -116,4 +117,35 @@ function errorDetails(exception: unknown): Record<string, unknown> | null {
   if (typeof details !== 'object' || details === null) return null;
   if (Array.isArray(details)) return null;
   return details as Record<string, unknown>;
+}
+
+// Messages for body-parser's errors, which arrive before any route runs.
+// Invalid JSON is not among them: Nest turns that SyntaxError into a 400.
+const UNREADABLE_REQUEST_MESSAGES: Record<string, string> = {
+  'entity.too.large': 'Request body is too large',
+  'encoding.unsupported': 'Request body encoding is not supported',
+  'charset.unsupported': 'Request body charset is not supported',
+  'request.aborted': 'Request was aborted',
+};
+
+/**
+ * A request the body parser refused: too large, invalid JSON, or an
+ * unsupported encoding. These are the client's errors and keep their 4xx
+ * status instead of a 500.
+ */
+function unreadableRequest(
+  exception: unknown,
+): { status: number; message: string } | null {
+  if (typeof exception !== 'object' || exception === null) return null;
+  const { status, type, expose } = exception as {
+    status?: unknown;
+    type?: unknown;
+    expose?: unknown;
+  };
+  if (expose !== true || typeof status !== 'number') return null;
+  if (status < 400 || status >= 500 || typeof type !== 'string') return null;
+  return {
+    status,
+    message: UNREADABLE_REQUEST_MESSAGES[type] ?? 'Request body cannot be read',
+  };
 }

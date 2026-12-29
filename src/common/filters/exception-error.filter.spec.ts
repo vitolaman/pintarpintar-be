@@ -112,6 +112,40 @@ describe('CustomHttpExceptionFilter', () => {
     });
   });
 
+  it.each([
+    [413, 'entity.too.large', 'Request body is too large'],
+    [415, 'encoding.unsupported', 'Request body encoding is not supported'],
+  ])(
+    'keeps a refused body as %i without quoting it',
+    (status, type, responseMessage) => {
+      const refused = Object.assign(
+        new Error('Unexpected token } in "secret"'),
+        {
+          status,
+          statusCode: status,
+          expose: true,
+          type,
+        },
+      );
+      expect(respond(refused)).toEqual({
+        status,
+        body: {
+          responseMessage,
+          error: HttpStatus[status],
+          statusCode: status,
+        },
+      });
+    },
+  );
+
+  it('still hides an error that only claims a status', () => {
+    const odd = Object.assign(new Error('boom'), {
+      status: 404,
+      expose: false,
+    });
+    expect(respond(odd).status).toBe(500);
+  });
+
   describe('logging', () => {
     it('logs a client error as one warning line without a stack', () => {
       respond(new NotFoundException('Order not found'));

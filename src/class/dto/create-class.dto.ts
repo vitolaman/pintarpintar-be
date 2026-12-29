@@ -26,6 +26,10 @@ import {
   RequiredText,
 } from '~/common/decorator/input.decorator';
 import { MAX_DESCRIPTION_LENGTH } from './content-validation';
+import {
+  LONG_CONTENT_MAX_LENGTH,
+  PROFILE_TEXT_MAX_LENGTH,
+} from '~/common/text-limits';
 
 export class CreateClassDto {
   @RequiredText({ max: 255 })
@@ -71,7 +75,7 @@ export class CreateClassDto {
   @CoverAssetIds('class_cover')
   cover_asset_ids?: string[];
 
-  @ClearableText({ max: 5000 })
+  @ClearableText({ max: LONG_CONTENT_MAX_LENGTH })
   post_purchase_instructions?: string | null;
 
   @EnumInput(classCategories, { presence: 'nullable', description: 'Bidang' })
@@ -90,7 +94,7 @@ export class CreateClassDto {
   @ClearableText({ max: 60, example: '8 minggu' })
   duration?: string | null;
 
-  @ClearableText({ max: 2000, description: 'Prasyarat' })
+  @ClearableText({ max: PROFILE_TEXT_MAX_LENGTH, description: 'Prasyarat' })
   prerequisites?: string | null;
 
   @ApiProperty({

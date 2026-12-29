@@ -18,6 +18,7 @@ import {
 import { CoverAssetIds } from '~/api/item-cover/cover-asset-ids.decorator';
 import { LimitQuery, PageQuery } from '~/common/dto/request-paginated.dto';
 import { assetFieldDescription } from '~/api/file-asset/asset-purpose-rules';
+import { LONG_CONTENT_MAX_LENGTH } from '~/common/text-limits';
 
 export const productStatuses = [
   'published',
@@ -35,7 +36,7 @@ export class CreateDigitalProductDto {
   @RequiredText({ max: 255, example: 'Template RAB Excel Proyek Rumah' })
   title: string;
 
-  @ClearableText({ max: 10000 })
+  @ClearableText({ max: LONG_CONTENT_MAX_LENGTH })
   description?: string | null;
 
   @ApiProperty({ example: 'excel', description: CATEGORY_SLUG_DESCRIPTION })
@@ -93,7 +94,7 @@ export class CreateDigitalProductDto {
   @IsOptional()
   file_asset_id?: string;
 
-  @ClearableText({ max: 5000 })
+  @ClearableText({ max: LONG_CONTENT_MAX_LENGTH })
   post_purchase_instructions?: string | null;
 }
 
@@ -102,7 +103,7 @@ export class UpdateDigitalProductDto {
   @RequiredText({ max: 255, optional: true })
   title?: string;
 
-  @ClearableText({ max: 10000 })
+  @ClearableText({ max: LONG_CONTENT_MAX_LENGTH })
   description?: string | null;
 
   @ApiPropertyOptional({
@@ -164,7 +165,7 @@ export class UpdateDigitalProductDto {
   @IsUUID()
   file_asset_id?: string;
 
-  @ClearableText({ max: 5000 })
+  @ClearableText({ max: LONG_CONTENT_MAX_LENGTH })
   post_purchase_instructions?: string | null;
 }
 

@@ -2,8 +2,9 @@
 // without esModuleInterop, so a default import compiles to a missing
 // `.default` and throws at runtime; the namespace import is the working form.
 import * as sanitizeHtml from 'sanitize-html';
+import { LONG_CONTENT_MAX_LENGTH } from '~/common/text-limits';
 
-export const RICH_TEXT_MAX_LENGTH = 10000;
+export const RICH_TEXT_MAX_LENGTH = LONG_CONTENT_MAX_LENGTH;
 
 const FONT_SIZE = /^(1[0-9]|2[0-9]|3[0-2])px$/;
 const TEXT_ALIGN = /^(left|center|right|justify)$/;

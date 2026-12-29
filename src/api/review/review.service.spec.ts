@@ -9,6 +9,7 @@ import { validate } from 'class-validator';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { CreateReviewDto, CreateReviewReplyDto } from './dto/review.dto';
 import { ReviewService } from './review.service';
+import { PROFILE_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 describe('ReviewService', () => {
   const userId = '10000000-0000-4000-8000-000000000001';
@@ -578,7 +579,7 @@ describe('CreateReviewReplyDto', () => {
     ['an empty', ''],
     ['a blank', '   '],
     ['a null', null],
-    ['a 2,001-character', 'x'.repeat(2001)],
+    ['an over-long', 'x'.repeat(PROFILE_TEXT_MAX_LENGTH + 1)],
   ])('rejects %s comment', async (_label, comment) => {
     const errors = await validate(
       plainToInstance(CreateReviewReplyDto, { comment }),

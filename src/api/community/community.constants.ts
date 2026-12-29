@@ -1,3 +1,8 @@
+import {
+  REPLY_MAX_LENGTH,
+  TEACHING_TEXT_MAX_LENGTH,
+} from '~/common/text-limits';
+
 export const GROUP_ACCESS = ['public', 'request'] as const;
 export type GroupAccess = (typeof GROUP_ACCESS)[number];
 
@@ -12,8 +17,8 @@ export type AuthorBadge = (typeof AUTHOR_BADGES)[number];
 
 export const MAX_GROUP_NAME = 80;
 export const MAX_GROUP_DESCRIPTION = 500;
-export const MAX_THREAD_CONTENT = 5000;
-export const MAX_REPLY_CONTENT = 2000;
+export const MAX_THREAD_CONTENT = TEACHING_TEXT_MAX_LENGTH;
+export const MAX_REPLY_CONTENT = REPLY_MAX_LENGTH;
 
 export const REPORT_TARGET_TYPES = [
   'thread',

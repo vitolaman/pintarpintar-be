@@ -8,6 +8,7 @@ import {
   NumberInput,
   RequiredText,
 } from '~/common/decorator/input.decorator';
+import { PROFILE_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 export const voucherDiscountTypes = ['percentage', 'nominal'] as const;
 
@@ -41,7 +42,7 @@ export class CreateVoucherDto {
   description?: string | null;
 
   @ClearableText({
-    max: 2_000,
+    max: PROFILE_TEXT_MAX_LENGTH,
     example: 'Berlaku untuk semua produk toko.',
   })
   terms?: string | null;

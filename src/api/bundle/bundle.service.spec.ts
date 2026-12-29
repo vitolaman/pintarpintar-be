@@ -12,6 +12,7 @@ import {
 } from './dto/bundle-request.dto';
 import { BundleItem } from './entities/bundle-item.entity';
 import { Bundle } from './entities/bundle.entity';
+import { LONG_CONTENT_MAX_LENGTH } from '~/common/text-limits';
 
 const CLASS_ID = '10000000-0000-4000-8000-000000000001';
 const PRODUCT_ID = '10000000-0000-4000-8000-000000000002';
@@ -68,7 +69,7 @@ describe('CreateBundleDto', () => {
     [{ title: '' }],
     [{ status: 'active' }],
     [{ status: null }],
-    [{ description: 'x'.repeat(5001) }],
+    [{ description: 'x'.repeat(LONG_CONTENT_MAX_LENGTH + 1) }],
   ])('rejects %j', async (override) => {
     expect(await errorsFor(override)).not.toHaveLength(0);
   });

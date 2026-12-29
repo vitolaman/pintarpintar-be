@@ -27,6 +27,10 @@ import {
   RequiredText,
 } from '~/common/decorator/input.decorator';
 import { MAX_DESCRIPTION_LENGTH } from './content-validation';
+import {
+  LONG_CONTENT_MAX_LENGTH,
+  PROFILE_TEXT_MAX_LENGTH,
+} from '~/common/text-limits';
 
 // Omitted fields stay unchanged; null or "" clears a nullable field and is
 // rejected for the others.
@@ -77,7 +81,7 @@ export class UpdateClassDto {
   @CoverAssetIds('class_cover')
   cover_asset_ids?: string[];
 
-  @ClearableText({ max: 5000 })
+  @ClearableText({ max: LONG_CONTENT_MAX_LENGTH })
   post_purchase_instructions?: string | null;
 
   @EnumInput(classCategories, { presence: 'nullable', description: 'Bidang' })
@@ -98,7 +102,7 @@ export class UpdateClassDto {
   @ClearableText({ max: 60 })
   duration?: string | null;
 
-  @ClearableText({ max: 2000 })
+  @ClearableText({ max: PROFILE_TEXT_MAX_LENGTH })
   prerequisites?: string | null;
 
   @ApiPropertyOptional({

@@ -1,6 +1,7 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
 import { EnumInput, RequiredText } from '~/common/decorator/input.decorator';
 import { ClassKind, classKinds } from '../../common/catalog/item-kind';
+import { REPLY_MAX_LENGTH } from '~/common/text-limits';
 
 export const MAX_CLASS_FAQS = 50;
 
@@ -11,7 +12,10 @@ export class CreateClassFaqDto {
   })
   question: string;
 
-  @RequiredText({ max: 3000, example: 'Ya, materi dimulai dari dasar.' })
+  @RequiredText({
+    max: REPLY_MAX_LENGTH,
+    example: 'Ya, materi dimulai dari dasar.',
+  })
   answer: string;
 }
 

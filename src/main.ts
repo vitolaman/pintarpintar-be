@@ -6,7 +6,10 @@ import { WinstonModule, utilities as WinstonNestUtilities } from 'nest-winston';
 import * as Winston from 'winston';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { CustomHttpExceptionFilter } from './common/filters/exception-error.filter';
-import { configureHttpSurface } from './common/security/http-surface';
+import {
+  configureBodyParsers,
+  configureHttpSurface,
+} from './common/security/http-surface';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -27,6 +30,7 @@ async function bootstrap() {
       ],
     }),
   });
+  configureBodyParsers(app);
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,

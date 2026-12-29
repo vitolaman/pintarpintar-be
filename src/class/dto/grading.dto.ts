@@ -8,6 +8,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ClearableText, NumberInput } from '~/common/decorator/input.decorator';
+import { TEACHING_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 export class EssayScoreDto {
   @ApiProperty({ format: 'uuid' })
@@ -44,7 +45,7 @@ export class GradeSubmissionDto {
   @Type(() => EssayScoreDto)
   essay_scores?: EssayScoreDto[];
 
-  @ClearableText({ max: 5000 })
+  @ClearableText({ max: TEACHING_TEXT_MAX_LENGTH })
   feedback?: string | null;
 }
 

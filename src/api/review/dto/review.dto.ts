@@ -7,6 +7,7 @@ import {
 } from '~/common/decorator/input.decorator';
 import { LimitQuery, PageQuery } from '~/common/dto/request-paginated.dto';
 import { ReviewReplyRole } from '../entities/review-reply.entity';
+import { PROFILE_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 export class CreateReviewDto {
   @ApiPropertyOptional({
@@ -29,7 +30,7 @@ export class CreateReviewDto {
   @NumberInput({ integer: true, min: 1, max: 5, example: 5 })
   rating: number;
 
-  @ClearableText({ max: 2000 })
+  @ClearableText({ max: PROFILE_TEXT_MAX_LENGTH })
   comment?: string | null;
 }
 
@@ -67,7 +68,10 @@ export class ReviewResponseDto {
 }
 
 export class CreateReviewReplyDto {
-  @RequiredText({ max: 2000, example: 'Terima kasih atas ulasannya!' })
+  @RequiredText({
+    max: PROFILE_TEXT_MAX_LENGTH,
+    example: 'Terima kasih atas ulasannya!',
+  })
   comment: string;
 }
 

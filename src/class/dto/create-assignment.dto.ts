@@ -24,6 +24,7 @@ import {
   RequiredText,
 } from '~/common/decorator/input.decorator';
 import { MAX_DESCRIPTION_LENGTH } from './content-validation';
+import { TEACHING_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 // Options are trimmed like the correct answer, so the answer still matches
 // the option it was copied from.
@@ -33,7 +34,7 @@ const trimEachText = ({ value }: { value: unknown }) =>
     : value;
 
 export class CreateQuestionDto {
-  @RequiredText({ max: 5000 })
+  @RequiredText({ max: TEACHING_TEXT_MAX_LENGTH })
   question_text: string;
 
   @EnumInput(Object.values(QuestionType))
@@ -57,7 +58,7 @@ export class CreateQuestionDto {
   // A multiple-choice question without a correct answer is rejected by the
   // service, which checks that the answer is one of the options.
   @ClearableText({
-    max: 5000,
+    max: TEACHING_TEXT_MAX_LENGTH,
     description:
       'For multiple_choice, the text of the correct option (required); for essay, an optional answer key',
   })

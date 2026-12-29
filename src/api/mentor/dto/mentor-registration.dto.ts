@@ -5,6 +5,7 @@ import {
   PhoneInput,
   RequiredText,
 } from '~/common/decorator/input.decorator';
+import { PROFILE_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 export class MentorRegistrationDto {
   @PhoneInput()
@@ -13,7 +14,10 @@ export class MentorRegistrationDto {
   @ClearableText({ max: 160, example: 'Praktisi Data Science' })
   headline?: string | null;
 
-  @ClearableText({ max: 2_000, example: 'Berpengalaman mengajar kelas data.' })
+  @ClearableText({
+    max: PROFILE_TEXT_MAX_LENGTH,
+    example: 'Berpengalaman mengajar kelas data.',
+  })
   bio?: string | null;
 
   @RequiredText({ max: 160, example: 'Data science' })

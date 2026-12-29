@@ -1,11 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ClearableText, NumberInput } from '~/common/decorator/input.decorator';
+import { PROFILE_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 export class SavePlatformReviewDto {
   @NumberInput({ integer: true, min: 1, max: 5, example: 5 })
   rating: number;
 
-  @ClearableText({ max: 2000, example: 'Mudah dipakai untuk jualan kelas' })
+  @ClearableText({
+    max: PROFILE_TEXT_MAX_LENGTH,
+    example: 'Mudah dipakai untuk jualan kelas',
+  })
   comment?: string | null;
 }
 

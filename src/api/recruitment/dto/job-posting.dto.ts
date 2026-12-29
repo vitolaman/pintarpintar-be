@@ -26,6 +26,7 @@ import {
   WORK_TYPES,
   WorkType,
 } from '../recruitment.constants';
+import { TEACHING_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 export const MAX_JOB_SKILLS = 20;
 export const MAX_SKILL_LENGTH = 50;
@@ -80,7 +81,7 @@ export class CreateJobPostingDto {
   salary?: string | null;
 
   @RequiredText({
-    max: 5000,
+    max: TEACHING_TEXT_MAX_LENGTH,
     example: 'Minimal 3 tahun pengalaman AutoCAD 2024 dan SketchUp.',
   })
   requirements: string;

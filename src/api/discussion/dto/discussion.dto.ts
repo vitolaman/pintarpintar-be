@@ -3,6 +3,10 @@ import { IsUUID } from 'class-validator';
 import { ThreadBadge } from '../../../class/entities/discussion-thread.entity';
 import { EnumInput, RequiredText } from '~/common/decorator/input.decorator';
 import { LimitQuery, PageQuery } from '~/common/dto/request-paginated.dto';
+import {
+  REPLY_MAX_LENGTH,
+  TEACHING_TEXT_MAX_LENGTH,
+} from '~/common/text-limits';
 
 export const threadBadges = Object.values(ThreadBadge);
 export const discussionRoles = ['merchant', 'mentor', 'student'] as const;
@@ -23,7 +27,7 @@ export class CreateThreadDto {
   })
   badge?: ThreadBadge;
 
-  @RequiredText({ max: 5000 })
+  @RequiredText({ max: TEACHING_TEXT_MAX_LENGTH })
   content: string;
 }
 
@@ -32,7 +36,7 @@ export class CreateCommentDto {
   @IsUUID()
   thread_id: string;
 
-  @RequiredText({ max: 2000 })
+  @RequiredText({ max: REPLY_MAX_LENGTH })
   content: string;
 }
 

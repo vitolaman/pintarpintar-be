@@ -20,6 +20,7 @@ import {
   REQUEST_BODY_LIMIT,
   swaggerEnabled,
 } from './http-surface';
+import { CustomHttpExceptionFilter } from '../filters/exception-error.filter';
 
 @Controller('api/v1/probe')
 class ProbeController {
@@ -370,6 +371,7 @@ describe('request body limit', () => {
       rawBody: true,
     });
     configureBodyParsers(app);
+    app.useGlobalFilters(new CustomHttpExceptionFilter());
     await app.init();
     return request(app.getHttpServer());
   }
@@ -390,6 +392,15 @@ describe('request body limit', () => {
       .post('/api/v1/body-probe')
       .send({ text: 'x'.repeat(1_100_000) });
     expect(response.status).toBe(413);
+    expect(response.body.responseMessage).toBe('Request body is too large');
+  });
+
+  it('answers invalid JSON with 400', async () => {
+    const response = await (await start())
+      .post('/api/v1/body-probe')
+      .set('content-type', 'application/json')
+      .send('{"text": ');
+    expect(response.status).toBe(400);
   });
 
   it('applies the same limit to form posts', async () => {

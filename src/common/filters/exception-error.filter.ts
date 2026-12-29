@@ -129,7 +129,7 @@ const UNREADABLE_REQUEST_MESSAGES: Record<string, string> = {
 };
 
 /**
- * A request the body parser refused: too large, invalid JSON, or an
+ * A request the body parser refused, such as one too large or in an
  * unsupported encoding. These are the client's errors and keep their 4xx
  * status instead of a 500.
  */

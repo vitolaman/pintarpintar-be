@@ -35,4 +35,8 @@ export class Video extends AuditedBaseEntity {
 
   @Column({ type: 'int', default: 0 })
   order: number;
+
+  // Set by the class editor; the API stores and returns it as isPublic.
+  @Column({ name: 'is_public', type: 'boolean', default: false })
+  is_public: boolean;
 }

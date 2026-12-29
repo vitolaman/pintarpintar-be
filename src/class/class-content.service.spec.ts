@@ -351,6 +351,102 @@ describe('ClassContentService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  describe('public flag', () => {
+    const existing = (row: Record<string, unknown>) =>
+      manager.findOne.mockImplementation(async (entity) =>
+        entity === Chapter ? { id: chapterId, class_id: classId } : row,
+      );
+
+    it('stores videos as not public unless isPublic is sent', async () => {
+      const { data } = await addVideos(
+        { title: 'Intro', youtube_url: 'https://www.youtube.com/embed/a' },
+        {
+          title: 'Cuplikan',
+          youtube_url: 'https://www.youtube.com/embed/b',
+          isPublic: true,
+        },
+      );
+
+      expect(manager.save).toHaveBeenCalledWith(Video, [
+        expect.objectContaining({ title: 'Intro', is_public: false }),
+        expect.objectContaining({ title: 'Cuplikan', is_public: true }),
+      ]);
+      expect(data.map((video) => video.isPublic)).toEqual([false, true]);
+    });
+
+    it('changes a video only when isPublic is sent', async () => {
+      existing({ id: 'video-id', chapter_id: chapterId, is_public: true });
+
+      const kept = await service.updateVideo(
+        userId,
+        classId,
+        chapterId,
+        'video-id',
+        {
+          title: 'Baru',
+        },
+      );
+      expect(kept.data.isPublic).toBe(true);
+
+      const changed = await service.updateVideo(
+        userId,
+        classId,
+        chapterId,
+        'video-id',
+        {
+          isPublic: false,
+        },
+      );
+      expect(changed.data.isPublic).toBe(false);
+    });
+
+    it('stores resources as not public unless isPublic is sent', async () => {
+      const { data } = await service.addResources(userId, classId, chapterId, {
+        resources: [
+          { name: 'Referensi', url: 'https://example.com/a' },
+          { name: 'Contoh', url: 'https://example.com/b', isPublic: true },
+        ],
+      } as unknown as AddResourcesDto);
+
+      expect(manager.save).toHaveBeenCalledWith(FileResource, [
+        expect.objectContaining({ name: 'Referensi', is_public: false }),
+        expect.objectContaining({ name: 'Contoh', is_public: true }),
+      ]);
+      expect(data.map((resource) => resource.isPublic)).toEqual([false, true]);
+    });
+
+    it('changes a resource only when isPublic is sent', async () => {
+      existing({
+        id: 'resource-id',
+        chapter_id: chapterId,
+        type: 'link',
+        is_public: false,
+      });
+
+      const kept = await service.updateResource(
+        userId,
+        classId,
+        chapterId,
+        'resource-id',
+        {
+          name: 'Baru',
+        },
+      );
+      expect(kept.data.isPublic).toBe(false);
+
+      const changed = await service.updateResource(
+        userId,
+        classId,
+        chapterId,
+        'resource-id',
+        {
+          isPublic: true,
+        },
+      );
+      expect(changed.data.isPublic).toBe(true);
+    });
+  });
+
   describe('video sources', () => {
     const assetId = '50000000-0000-4000-8000-000000000001';
     const upload = (overrides: Record<string, unknown> = {}) => ({
@@ -827,6 +923,30 @@ describe('video and resource inputs', () => {
     ],
   ])('rejects %p %j', async (target, input, fields) => {
     expect(await errorFields(target as never, input)).toEqual(fields);
+  });
+
+  it.each([
+    [CreateVideoDto, { title: 'Intro', isPublic: 'true' }],
+    [CreateVideoDto, { title: 'Intro', isPublic: null }],
+    [UpdateVideoDto, { isPublic: 1 }],
+    [UpdateVideoDto, { isPublic: null }],
+    [UpdateResourceDto, { isPublic: 'false' }],
+    [UpdateResourceDto, { isPublic: null }],
+    [
+      AddResourcesDto,
+      { resources: [{ name: 'A', url: 'https://a.co', isPublic: null }] },
+    ],
+  ])('accepts only true or false as isPublic: %p %j', async (target, input) => {
+    const errors = await errorFields(target as never, input);
+    expect(errors).toHaveLength(1);
+  });
+
+  it.each([
+    [CreateVideoDto, { title: 'Intro', isPublic: true }],
+    [UpdateVideoDto, { isPublic: false }],
+    [UpdateResourceDto, { isPublic: true }],
+  ])('accepts isPublic %p %j', async (target, input) => {
+    expect(await errorFields(target as never, input)).toEqual([]);
   });
 
   it('trims a video title and link', () => {

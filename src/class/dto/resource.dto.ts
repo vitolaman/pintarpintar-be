@@ -1,13 +1,15 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsOptional,
   IsUrl,
   IsUUID,
   MaxLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { ResourceType } from '../entities/file-resource.entity';
@@ -62,6 +64,14 @@ export class CreateResourceDto {
   @IsUrl(HTTPS_URL)
   @MaxLength(2048)
   url?: string;
+
+  @ApiPropertyOptional({
+    description: 'Whether the item is public; false when left out',
+    default: false,
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  isPublic?: boolean;
 }
 
 export class AddResourcesDto {
@@ -89,4 +99,9 @@ export class UpdateResourceDto {
   })
   @IsUrl(HTTPS_URL)
   url?: string;
+
+  @ApiPropertyOptional({ description: 'Whether the item is public' })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  isPublic?: boolean;
 }

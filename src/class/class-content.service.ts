@@ -191,6 +191,7 @@ export class ClassContentService {
             description: input.description,
             ...source,
             duration: input.duration,
+            is_public: input.isPublic ?? false,
             order: order++,
             created_by: userId,
           }),
@@ -236,6 +237,7 @@ export class ClassContentService {
         );
       }
       if (dto.duration !== undefined) video.duration = dto.duration;
+      if (dto.isPublic !== undefined) video.is_public = dto.isPublic;
       video.updated_by = userId;
       const saved = await manager.save(video);
       return {
@@ -304,6 +306,7 @@ export class ClassContentService {
             url: isLink ? input.url : null,
             asset_id: asset?.id ?? null,
             size: asset ? asset.sizeBytes : null,
+            is_public: input.isPublic ?? false,
             order: order++,
             created_by: userId,
           }),
@@ -347,6 +350,7 @@ export class ClassContentService {
       if (dto.name !== undefined) resource.name = dto.name;
       if (dto.description !== undefined) resource.description = dto.description;
       if (dto.url !== undefined) resource.url = dto.url;
+      if (dto.isPublic !== undefined) resource.is_public = dto.isPublic;
       resource.updated_by = userId;
       const saved = await manager.save(resource);
       const [data] = await this.toResourceResponses(manager, [saved]);
@@ -659,6 +663,7 @@ export class ClassContentService {
                 asset.original_filename,
               )
             : null,
+          isPublic: resource.is_public,
           order: resource.order,
           created_at: resource.created_at,
           updated_at: resource.updated_at,
@@ -678,6 +683,7 @@ function toVideoResponse(video: Video): Omit<VideoResponseDto, 'video_url'> {
     youtube_url: video.youtubeUrl,
     asset_id: video.asset_id,
     duration: video.duration,
+    isPublic: video.is_public,
     order: video.order,
     created_at: video.created_at,
     updated_at: video.updated_at,

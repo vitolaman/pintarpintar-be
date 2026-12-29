@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsOptional,
   IsUrl,
   IsUUID,
@@ -64,6 +65,14 @@ export class CreateVideoDto {
 
   @ClearableText({ max: 32, example: '12:30' })
   duration?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Whether the item is public; false when left out',
+    default: false,
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  isPublic?: boolean;
 }
 
 export const MAX_VIDEOS_PER_REQUEST = 20;
@@ -117,4 +126,9 @@ export class UpdateVideoDto {
 
   @ClearableText({ max: 32 })
   duration?: string | null;
+
+  @ApiPropertyOptional({ description: 'Whether the item is public' })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  isPublic?: boolean;
 }

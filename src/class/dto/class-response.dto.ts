@@ -76,6 +76,7 @@ export class FileResourceResponseDto {
     description: 'Signed download link for uploaded files, valid 10 minutes',
   })
   download_url: string | null;
+  @ApiProperty() isPublic: boolean;
   @ApiProperty() order: number;
   @ApiProperty() created_at: Date;
   @ApiProperty() updated_at: Date;
@@ -102,6 +103,7 @@ export class VideoResponseDto {
   })
   video_url: string | null;
   @ApiPropertyOptional({ nullable: true }) duration: string | null;
+  @ApiProperty() isPublic: boolean;
   @ApiProperty() order: number;
   @ApiProperty() created_at: Date;
   @ApiProperty() updated_at: Date;

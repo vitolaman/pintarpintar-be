@@ -114,6 +114,22 @@ export function securityHeaders(
   next();
 }
 
+/** Largest request body; well above the sum of a form's limits in text-limits.ts. */
+export const REQUEST_BODY_LIMIT = '1mb';
+
+/**
+ * Replaces Nest's default body parsers, whose Express default of 100 KB is
+ * less than a class form can hold. The app's `rawBody` option still applies,
+ * so DOKU's signature is checked over the received bytes.
+ */
+export function configureBodyParsers(app: NestExpressApplication): void {
+  app.useBodyParser('json', { limit: REQUEST_BODY_LIMIT });
+  app.useBodyParser('urlencoded', {
+    limit: REQUEST_BODY_LIMIT,
+    extended: true,
+  });
+}
+
 /**
  * Applies the HTTP rules every response follows: no framework banner,
  * security headers, the CORS allow-list and, when enabled, Swagger. Call it

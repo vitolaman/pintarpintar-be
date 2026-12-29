@@ -30,6 +30,7 @@ import {
   MerchantProductType,
   ProductTypesInput,
 } from '../merchant-onboarding';
+import { LONG_CONTENT_MAX_LENGTH } from '~/common/text-limits';
 
 // A leading "@" is not part of the handle, so "@" alone clears it.
 const stripHandlePrefix = ({ value }: { value: unknown }) => {
@@ -42,7 +43,7 @@ export class UpdateMerchantProfileDto {
   store_name?: string;
 
   @ClearableText({
-    max: 10_000,
+    max: LONG_CONTENT_MAX_LENGTH,
     example: '<p><b>Kelas</b> teknologi praktis.</p>',
     description:
       'Rich text; sanitized to bold, italic, underline, lists, alignment, and font sizes 10–32px',
@@ -136,13 +137,13 @@ export class UpdateMerchantProfileDto {
   portfolio_url?: string | null;
 
   @ClearableText({
-    max: 4_000,
+    max: LONG_CONTENT_MAX_LENGTH,
     example: 'Refund tersedia sebelum materi diakses.',
   })
   refund_policy?: string | null;
 
   @ClearableText({
-    max: 4_000,
+    max: LONG_CONTENT_MAX_LENGTH,
     example: 'Lisensi personal, tidak dapat didistribusikan.',
   })
   digital_license?: string | null;

@@ -24,6 +24,7 @@ import {
   ContentItemType,
   contentItemTypes,
 } from '~/common/catalog/catalog-item';
+import { LONG_CONTENT_MAX_LENGTH } from '~/common/text-limits';
 
 export class BundleItemInputDto {
   @EnumInput(contentItemTypes, {
@@ -43,7 +44,7 @@ export class CreateBundleDto {
   title: string;
 
   @ClearableText({
-    max: 5000,
+    max: LONG_CONTENT_MAX_LENGTH,
     example: 'Kelas AutoCAD lengkap plus template RAB siap pakai.',
   })
   description?: string | null;
@@ -71,7 +72,7 @@ export class CreateBundleDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   price: number;
 
-  @ClearableText({ max: 5000 })
+  @ClearableText({ max: LONG_CONTENT_MAX_LENGTH })
   post_purchase_instructions?: string | null;
 
   @EnumInput(bundleStatuses, { presence: 'optional', default: 'unpublished' })

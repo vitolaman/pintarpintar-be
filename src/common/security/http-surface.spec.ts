@@ -1,12 +1,23 @@
-import { Body, Controller, Get, Logger, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Logger,
+  Post,
+  RawBodyRequest,
+  Req,
+} from '@nestjs/common';
+import { Request } from 'express';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request = require('supertest');
 import {
+  configureBodyParsers,
   configureHttpSurface,
   corsAllowList,
   corsOrigins,
   DEFAULT_CORS_ORIGINS,
+  REQUEST_BODY_LIMIT,
   swaggerEnabled,
 } from './http-surface';
 
@@ -331,5 +342,63 @@ describe('HTTP surface', () => {
       expect(response.headers['x-content-type-options']).toBe('nosniff');
       expect(response.headers['x-powered-by']).toBe(undefined);
     });
+  });
+});
+
+@Controller('api/v1/body-probe')
+class BodyProbeController {
+  @Post()
+  write(@Body() body: { text?: string }, @Req() req: RawBodyRequest<Request>) {
+    return { length: body.text?.length ?? 0, raw: req.rawBody?.length ?? 0 };
+  }
+}
+
+describe('request body limit', () => {
+  let app: NestExpressApplication | undefined;
+
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
+  });
+
+  async function start() {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [BodyProbeController],
+    }).compile();
+    app = moduleRef.createNestApplication<NestExpressApplication>({
+      logger: false,
+      rawBody: true,
+    });
+    configureBodyParsers(app);
+    await app.init();
+    return request(app.getHttpServer());
+  }
+
+  it('accepts a form holding several long texts, past the 100 KB default', async () => {
+    const text = 'x'.repeat(300_000);
+    const response = await (await start())
+      .post('/api/v1/body-probe')
+      .send({ text });
+    expect(response.status).toBe(201);
+    expect(response.body.length).toBe(300_000);
+    // The raw bytes stay available for DOKU's signature check.
+    expect(response.body.raw).toBeGreaterThan(300_000);
+  });
+
+  it('refuses a body over the limit with 413', async () => {
+    const response = await (await start())
+      .post('/api/v1/body-probe')
+      .send({ text: 'x'.repeat(1_100_000) });
+    expect(response.status).toBe(413);
+  });
+
+  it('applies the same limit to form posts', async () => {
+    const http = await start();
+    const accepted = await http
+      .post('/api/v1/body-probe')
+      .type('form')
+      .send({ text: 'x'.repeat(300_000) });
+    expect(accepted.status).toBe(201);
+    expect(REQUEST_BODY_LIMIT).toBe('1mb');
   });
 });

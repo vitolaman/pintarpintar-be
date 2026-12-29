@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import { assetFieldDescription } from '~/api/file-asset/asset-purpose-rules';
 import { RequiredText } from '~/common/decorator/input.decorator';
+import { TEACHING_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 export class LearnerResourceDto {
   @ApiProperty() name: string;
@@ -86,7 +87,7 @@ export class QuizAnswerDto {
   question_id: string;
 
   @RequiredText({
-    max: 10_000,
+    max: TEACHING_TEXT_MAX_LENGTH,
     description: 'The chosen option text, or the essay answer',
   })
   answer: string;

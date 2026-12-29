@@ -6,6 +6,7 @@ import { Merchant } from '../merchant/entities/merchant.entity';
 import { SavePlatformReviewDto } from './dto/platform-review.dto';
 import { PlatformReview } from './entities/platform-review.entity';
 import { PlatformReviewService } from './platform-review.service';
+import { PROFILE_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 const USER = '10000000-0000-4000-8000-000000000001';
 const MERCHANT = '20000000-0000-4000-8000-000000000001';
@@ -23,7 +24,10 @@ describe('SavePlatformReviewDto', () => {
     [{ rating: 6 }, ['rating']],
     [{ rating: 4.5 }, ['rating']],
     [{}, ['rating']],
-    [{ rating: 5, comment: 'x'.repeat(2001) }, ['comment']],
+    [
+      { rating: 5, comment: 'x'.repeat(PROFILE_TEXT_MAX_LENGTH + 1) },
+      ['comment'],
+    ],
   ])('validates %j', async (input, fields) => {
     expect(await errorFields(input)).toEqual(fields);
   });

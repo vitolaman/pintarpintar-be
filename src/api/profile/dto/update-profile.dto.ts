@@ -6,6 +6,7 @@ import {
   RequiredText,
 } from '~/common/decorator/input.decorator';
 import { assetFieldDescription } from '~/api/file-asset/asset-purpose-rules';
+import { PROFILE_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 export class UpdateProfileDto {
   @RequiredText({ max: 120, optional: true, example: 'Budi Santoso' })
@@ -18,7 +19,7 @@ export class UpdateProfileDto {
   headline?: string | null;
 
   @ClearableText({
-    max: 2_000,
+    max: PROFILE_TEXT_MAX_LENGTH,
     example: 'Sedang memperdalam desain dan otomasi.',
   })
   bio?: string | null;

@@ -17,6 +17,7 @@ import {
 import { CommunityGroupMember } from './entities/community-group-member.entity';
 import { CommunityGroup } from './entities/community-group.entity';
 import { CommunityThread } from './entities/community-thread.entity';
+import { TEACHING_TEXT_MAX_LENGTH } from '~/common/text-limits';
 
 jest.mock('../file-asset/asset-purpose-rules', () => ({
   ...jest.requireActual('../file-asset/asset-purpose-rules'),
@@ -51,7 +52,7 @@ describe('community DTOs', () => {
     expect(
       await errorFields(CreateCommunityThreadDto, {
         group_id: GROUP,
-        content: 'x'.repeat(5001),
+        content: 'x'.repeat(TEACHING_TEXT_MAX_LENGTH + 1),
       }),
     ).toEqual(['content']);
     expect(

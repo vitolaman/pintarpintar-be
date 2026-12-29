@@ -21,6 +21,7 @@ import {
 } from './dto/class-faq.dto';
 import { ClassFaq } from './entities/class-faq.entity';
 import { ClassType } from './entities/class.entity';
+import { REPLY_MAX_LENGTH } from '~/common/text-limits';
 
 const userId = '10000000-0000-4000-8000-000000000001';
 const classId = '30000000-0000-4000-8000-000000000001';
@@ -42,7 +43,7 @@ describe('class FAQ and duplication DTOs', () => {
     ],
     [
       CreateClassFaqDto,
-      { question: 'Q?', answer: 'x'.repeat(3001) },
+      { question: 'Q?', answer: 'x'.repeat(REPLY_MAX_LENGTH + 1) },
       ['answer'],
     ],
     [CreateClassFaqDto, { question: 'Q?', answer: '' }, ['answer']],

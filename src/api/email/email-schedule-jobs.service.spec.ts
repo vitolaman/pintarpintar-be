@@ -13,6 +13,7 @@ const row = (overrides: Partial<ReminderRow> = {}): ReminderRow => ({
   starts_at: new Date('2026-10-12T12:00:00Z'),
   duration_minutes: null,
   live_url: 'https://zoom.us/j/1',
+  class_id: 'class-1',
   class_title: 'Bootcamp',
   ...overrides,
 });
@@ -31,6 +32,8 @@ describe('meeting reminders', () => {
       starts_at: '2026-10-12T12:00:00.000Z',
       duration_minutes: 180,
       previous_starts_at: null,
+      class_id: 'class-1',
+      class_type: 'live-bootcamp',
     });
   });
 

@@ -7,6 +7,7 @@ import {
 } from '~/api/community/dto/community-thread.dto';
 import { UpdateDigitalProductDto } from '~/api/digital-product/dto/digital-product-request.dto';
 import { QuizAnswerDto } from '~/api/learning/dto/learning-assignment.dto';
+import { RegisterMerchantDto } from '~/api/merchant/dto/register-merchant.dto';
 import { UpdateMerchantProfileDto } from '~/api/merchant/dto/update-merchant-profile.dto';
 import { CreateReviewDto } from '~/api/review/dto/review.dto';
 import { GradeSubmissionDto } from '~/class/dto/grading.dto';
@@ -53,6 +54,8 @@ describe('text limits', () => {
     [UpdateBundleDto, 'description', LONG_CONTENT_MAX_LENGTH],
     [UpdateClassDto, 'description', LONG_CONTENT_MAX_LENGTH],
     [UpdateChapterDto, 'description', LONG_CONTENT_MAX_LENGTH],
+    [RegisterMerchantDto, 'store_description', LONG_CONTENT_MAX_LENGTH],
+    [UpdateMerchantProfileDto, 'store_description', LONG_CONTENT_MAX_LENGTH],
     [UpdateMerchantProfileDto, 'refund_policy', LONG_CONTENT_MAX_LENGTH],
     [QuizAnswerDto, 'answer', TEACHING_TEXT_MAX_LENGTH],
     [GradeSubmissionDto, 'feedback', TEACHING_TEXT_MAX_LENGTH],

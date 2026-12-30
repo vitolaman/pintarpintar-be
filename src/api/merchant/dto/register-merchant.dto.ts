@@ -7,6 +7,7 @@ import {
   PhoneInput,
   RequiredText,
 } from '~/common/decorator/input.decorator';
+import { LONG_CONTENT_MAX_LENGTH } from '~/common/text-limits';
 import {
   MERCHANT_FORM_LABEL_MAX_LENGTH,
   MerchantProductType,
@@ -18,7 +19,7 @@ export class RegisterMerchantDto {
   store_name: string;
 
   @RequiredText({
-    max: 2_000,
+    max: LONG_CONTENT_MAX_LENGTH,
     example: 'Kelas dan bootcamp teknik untuk profesional.',
     description:
       'Rich text; sanitized to bold, italic, underline, lists, alignment, and font sizes 10–32px',

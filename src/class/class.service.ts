@@ -231,9 +231,12 @@ export class ClassService {
       // Checked only when a price changes, so older rows with inverted prices
       // can still be renamed or re-published.
       if ('original_price' in changes || 'discount_price' in changes) {
+        // A sent null removes the discount, so it must not fall back to the stored one.
         assertDiscountWithinPrice(
           changes.original_price ?? cls.originalPrice,
-          changes.discount_price ?? cls.discountedPrice,
+          'discount_price' in changes
+            ? changes.discount_price
+            : cls.discountedPrice,
           CLASS_PRICE_FIELDS,
         );
       }

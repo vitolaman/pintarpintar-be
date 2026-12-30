@@ -18,6 +18,7 @@ import { MerchantProfile } from '~/api/merchant/entities/merchant-profile.entity
 import { Merchant } from '~/api/merchant/entities/merchant.entity';
 import { MerchantPayout } from '~/api/merchant/entities/merchant-payout.entity';
 import { MerchantWallet } from '~/api/merchant/entities/merchant-wallet.entity';
+import { MerchantWithdrawalVerification } from '~/api/merchant/entities/merchant-withdrawal-verification.entity';
 import { Bundle } from '~/api/bundle/entities/bundle.entity';
 import { BundleItem } from '~/api/bundle/entities/bundle-item.entity';
 import { CartItem } from '~/api/cart/entities/cart-item.entity';
@@ -131,6 +132,7 @@ export const dataSourceOptions: DataSourceOptions = {
     Merchant,
     MerchantWallet,
     MerchantPayout,
+    MerchantWithdrawalVerification,
     Order,
     OrderItem,
     Bundle,

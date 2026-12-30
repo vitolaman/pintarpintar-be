@@ -108,6 +108,19 @@ export interface WithdrawalRequestedEmail {
   requested_at: string;
 }
 
+export interface WithdrawalCodeEmail {
+  owner_name: string;
+  store_name: string;
+  // Removed from the stored email once it is sent, failed or discarded.
+  code?: string;
+  amount: number;
+  fee_amount: number;
+  bank_name: string;
+  masked_account_number: string;
+  account_holder_name: string;
+  expires_at: string;
+}
+
 export interface MerchantBalanceSettledEmail {
   owner_name: string;
   store_name: string;
@@ -317,6 +330,7 @@ export interface EmailPayloads {
   merchant_inactivity_warning: MerchantInactivityWarningEmail;
   merchant_items_removed: MerchantItemsRemovedEmail;
   merchant_balance_settled: MerchantBalanceSettledEmail;
+  withdrawal_code: WithdrawalCodeEmail;
   withdrawal_requested: WithdrawalRequestedEmail;
   withdrawal_succeeded: WithdrawalOutcomeEmail;
   withdrawal_failed: WithdrawalOutcomeEmail;

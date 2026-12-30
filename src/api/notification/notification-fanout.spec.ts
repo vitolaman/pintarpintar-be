@@ -162,6 +162,17 @@ const PAYLOADS: EmailPayloads = {
     order_count: 1,
     settled_at: '2026-12-06T00:00:00Z',
   },
+  withdrawal_code: {
+    owner_name: 'Bambang',
+    store_name: 'Studio Sipil',
+    code: '123456',
+    amount: 100000,
+    fee_amount: 5000,
+    bank_name: 'BCA',
+    masked_account_number: '•••• 1234',
+    account_holder_name: 'Bambang',
+    expires_at: '2026-12-06T00:10:00Z',
+  },
   withdrawal_requested: {
     owner_name: 'Bambang',
     store_name: 'Studio Sipil',
@@ -309,9 +320,9 @@ describe('buildCompanionNotification', () => {
   const allowlist = new Set<string>(COMPANION_NOTIFICATION_TYPES);
   const excludedKinds = emailKinds.filter((kind) => !allowlist.has(kind));
 
-  it('classifies all 42 EmailKinds strictly into 16 allowlisted and 26 excluded', () => {
+  it('classifies all 43 EmailKinds strictly into 16 allowlisted and 27 excluded', () => {
     expect(COMPANION_NOTIFICATION_TYPES).toHaveLength(16);
-    expect(excludedKinds).toHaveLength(26);
+    expect(excludedKinds).toHaveLength(27);
   });
 
   it.each(excludedKinds)(

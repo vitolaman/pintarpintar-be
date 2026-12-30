@@ -4,6 +4,7 @@ import {
   ConflictException,
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
   NotFoundException,
   Patch,
@@ -11,7 +12,11 @@ import {
   Req,
   Query,
   Param,
+  ParseUUIDPipe,
+  UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { UserThrottlerGuard } from '~/common/guard/client-address-throttler.guard';
 import { ApiBearerAuth, ApiParam, ApiTags } from '@nestjs/swagger';
 import { DefaultResponse } from '~/common/decorator/response.decorator';
 import { Public } from '~/common/decorator/public.decorator';
@@ -31,7 +36,9 @@ import { UpdateNotificationPreferencesDto } from './dto/update-notification-pref
 import { MerchantService } from './merchant.service';
 import { MerchantWithdrawalService } from './merchant-withdrawal.service';
 import {
-  RequestWithdrawalDto,
+  ConfirmWithdrawalDto,
+  RequestWithdrawalCodeDto,
+  WithdrawalCodeResponseDto,
   WithdrawalResponseDto,
 } from './dto/withdrawal.dto';
 import { ClassService } from '../../class/class.service';
@@ -112,8 +119,56 @@ export class MerchantController {
     return this.merchantService.findWallet(req.user.id);
   }
 
-  // "Tarik Saldo": minimum Rp100.000, Rp5.000 fee, processed manually.
+  // "Tarik Saldo" step 1: checks the amount and account and emails a code;
+  // nothing is reserved yet. Minimum Rp100.000, Rp5.000 fee.
+  @Post('merchant/withdrawals/verification')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
+  @DefaultResponse(
+    WithdrawalCodeResponseDto,
+    'Withdrawal code sent',
+    HttpStatus.CREATED,
+    [
+      BadRequestException,
+      MERCHANT_NOT_FOUND,
+      WALLET_NOT_FOUND,
+      new NotFoundException('Payout account not found'),
+    ],
+  )
+  requestWithdrawalCode(
+    @Req() req: { user: { id: string } },
+    @Body() body: RequestWithdrawalCodeDto,
+  ) {
+    return this.withdrawals.requestCode(req.user.id, body);
+  }
+
+  // A new code for the same amount and account, 60 seconds after the last.
+  @Post('merchant/withdrawals/verification/:verificationId/resend')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
+  @DefaultResponse(
+    WithdrawalCodeResponseDto,
+    'Withdrawal code sent',
+    HttpStatus.OK,
+    [
+      BadRequestException,
+      MERCHANT_NOT_FOUND,
+      new NotFoundException('Withdrawal verification not found'),
+    ],
+  )
+  resendWithdrawalCode(
+    @Req() req: { user: { id: string } },
+    @Param('verificationId', ParseUUIDPipe) verificationId: string,
+  ) {
+    return this.withdrawals.resendCode(req.user.id, verificationId);
+  }
+
+  // "Tarik Saldo" step 2: the emailed code creates the withdrawal, processed
+  // manually. Wrong codes answer details.reason and remaining_attempts.
   @Post('merchant/withdrawals')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 600_000 } })
   @DefaultResponse(
     WithdrawalResponseDto,
     'Request withdrawal success',
@@ -123,13 +178,14 @@ export class MerchantController {
       MERCHANT_NOT_FOUND,
       WALLET_NOT_FOUND,
       new NotFoundException('Payout account not found'),
+      new NotFoundException('Withdrawal verification not found'),
     ],
   )
   requestWithdrawal(
     @Req() req: { user: { id: string } },
-    @Body() body: RequestWithdrawalDto,
+    @Body() body: ConfirmWithdrawalDto,
   ) {
-    return this.withdrawals.request(req.user.id, body);
+    return this.withdrawals.confirm(req.user.id, body);
   }
 
   @Get('merchant/balance-history')

@@ -342,6 +342,7 @@ export function buildCompanionNotification(
     case 'pro_ended':
     case 'merchant_new_sale':
     case 'merchant_balance_settled':
+    case 'withdrawal_code':
     case 'withdrawal_requested':
     case 'withdrawal_succeeded':
     case 'withdrawal_failed':

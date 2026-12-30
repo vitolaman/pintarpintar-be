@@ -47,3 +47,16 @@ export class SignInAccountThrottlerGuard extends ClientAddressThrottlerGuard {
     });
   }
 }
+
+// Rate limits by the signed-in user, for actions tied to one account (such as
+// emailing a withdrawal code) where a shared address must not block others.
+// Runs after the JWT guard, so the user is known; the address is the fallback.
+@Injectable()
+export class UserThrottlerGuard extends ClientAddressThrottlerGuard {
+  protected async getTracker(req: Record<string, any>): Promise<string> {
+    const userId = req.user?.id;
+    return typeof userId === 'string' && userId
+      ? `user:${userId}`
+      : super.getTracker(req);
+  }
+}

@@ -43,6 +43,7 @@ import {
   withdrawalFailed,
   withdrawalSucceeded,
 } from './withdrawal-outcome.template';
+import { withdrawalCode } from './withdrawal-code.template';
 import { withdrawalRequested } from './withdrawal-requested.template';
 import {
   internalCertificationRequest,
@@ -69,6 +70,7 @@ const TEMPLATES: { [K in EmailKind]: EmailTemplate<EmailPayloads[K]> } = {
   merchant_inactivity_warning: merchantInactivityWarning,
   merchant_items_removed: merchantItemsRemoved,
   merchant_balance_settled: merchantBalanceSettled,
+  withdrawal_code: withdrawalCode,
   withdrawal_requested: withdrawalRequested,
   withdrawal_succeeded: withdrawalSucceeded,
   withdrawal_failed: withdrawalFailed,
@@ -105,6 +107,7 @@ export const emailKinds = Object.keys(TEMPLATES) as EmailKind[];
  */
 export const SENSITIVE_PAYLOAD_FIELDS: Partial<Record<EmailKind, string[]>> = {
   password_reset: ['reset_token'],
+  withdrawal_code: ['code'],
   internal_help_ticket: ['user_name', 'user_email', 'message'],
   internal_merchant_pro_request: ['user_name', 'user_email', 'message'],
   internal_merchant_registration_request: [

@@ -135,6 +135,52 @@ export async function queueWithdrawalRequestedEmail(
   });
 }
 
+export interface WithdrawalCodeEmailFacts {
+  verificationId: string;
+  send: number;
+  merchantId: string;
+  code: string;
+  amount: number;
+  feeAmount: number;
+  bankName: string;
+  maskedAccountNumber: string;
+  accountHolderName: string;
+  expiresAt: Date;
+}
+
+/**
+ * Queues the withdrawal code. Unlike the other merchant emails a failure is
+ * thrown, not logged: without the email the merchant cannot withdraw, so the
+ * request must fail instead of answering that a code was sent.
+ */
+export async function queueWithdrawalCodeEmail(
+  manager: EntityManager,
+  facts: WithdrawalCodeEmailFacts,
+): Promise<void> {
+  const owner = await findOwner(manager, facts.merchantId);
+  if (!owner) throw new Error('The merchant owner has no active account');
+  await queueEmails(manager, [
+    {
+      kind: 'withdrawal_code',
+      to: owner.owner_email,
+      userId: owner.owner_id,
+      dedupeKey: `withdrawal-code:${facts.verificationId}:${facts.send}`,
+      payload: {
+        owner_name: owner.owner_name,
+        store_name: owner.store_name,
+        code: facts.code,
+        amount: facts.amount,
+        fee_amount: facts.feeAmount,
+        bank_name: facts.bankName,
+        masked_account_number: facts.maskedAccountNumber,
+        account_holder_name: facts.accountHolderName,
+        expires_at: facts.expiresAt.toISOString(),
+      },
+      expiresAt: facts.expiresAt,
+    },
+  ]);
+}
+
 export interface PayoutAccountEmailFacts {
   merchantId: string;
   action: PayoutAccountAction;

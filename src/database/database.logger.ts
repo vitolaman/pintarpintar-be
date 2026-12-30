@@ -3,9 +3,11 @@ import { AdvancedConsoleLogger, Logger as TypeORMLogger } from 'typeorm';
 import { LoggerOptions as TypeORMLoggerOptions } from 'typeorm/logger/LoggerOptions';
 
 // Statements on these tables carry secrets or personal data in their
-// parameters: queued email payloads (reset tokens, names, orders) and reset
-// token hashes. Their parameters are never logged.
-const REDACTED_TABLES = /\b(email_outbox|password_reset_tokens)\b/;
+// parameters: queued email payloads (reset tokens, withdrawal codes, names,
+// orders), reset token hashes and withdrawal code hashes. Their parameters are
+// never logged.
+const REDACTED_TABLES =
+  /\b(email_outbox|password_reset_tokens|merchant_withdrawal_verifications)\b/;
 
 /** The parameters to log for a statement, or a marker when redacted. */
 export function loggableParameters(

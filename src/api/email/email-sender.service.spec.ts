@@ -359,6 +359,31 @@ describe('EmailSenderService', () => {
     expect(changes.payload()).toBe("payload - ARRAY['reset_token']::text[]");
   });
 
+  it('removes the withdrawal code from the stored email once sent', async () => {
+    claim([
+      queued({
+        kind: 'withdrawal_code',
+        payload: {
+          owner_name: 'Budi',
+          store_name: 'Studio Sipil',
+          code: '123456',
+          amount: 200000,
+          fee_amount: 5000,
+          bank_name: 'BCA',
+          masked_account_number: '•••• 2841',
+          account_holder_name: 'Budi Santoso',
+          expires_at: '2026-12-30T14:10:00Z',
+        },
+      }),
+    ]);
+
+    await service.sendBatch();
+
+    const [, , changes] = recorded.mock.calls[0];
+    expect(changes.status).toBe('sent');
+    expect(changes.payload()).toBe("payload - ARRAY['code']::text[]");
+  });
+
   it('keeps other payloads when sent', async () => {
     claim([queued()]);
     await service.sendBatch();

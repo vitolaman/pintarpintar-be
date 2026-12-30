@@ -278,6 +278,20 @@ const SAMPLES: { [K in keyof EmailPayloads]: [EmailPayloads[K], string] } = {
     '13 Januari 2027',
   ],
   pro_failed: [proPurchase, 'PRO-20261013-0001'],
+  withdrawal_code: [
+    {
+      owner_name: 'Sari',
+      store_name: 'Akademi MP',
+      code: '048213',
+      amount: 1500000,
+      fee_amount: 5000,
+      bank_name: 'BCA',
+      masked_account_number: '•••• 7890',
+      account_holder_name: 'Sari Handayani',
+      expires_at: '2026-10-05T03:22:00Z',
+    },
+    '048213',
+  ],
   withdrawal_requested: [
     {
       owner_name: 'Sari',
@@ -432,6 +446,25 @@ describe('email templates', () => {
     );
     expect(email.html).toContain(`href="${FRONTEND}/merchant/dashboard"`);
     expect(email.text).toContain('Buka Dashboard Merchant');
+  });
+
+  it('shows the withdrawal code with its amount, account and a do-not-share warning', () => {
+    const [payload] = SAMPLES.withdrawal_code;
+    const email = renderEmail('withdrawal_code', payload, URLS);
+
+    expect(email.subject).not.toContain('048213');
+    expect(email.text).toContain('048213');
+    expect(email.text).toContain('Rp 1.500.000');
+    expect(email.text).toContain('BCA •••• 7890');
+    expect(email.text).toContain('Jangan bagikan kode ini');
+    expect(email.html).not.toContain('Lihat saldo');
+  });
+
+  it('refuses to render a withdrawal code that was already removed', () => {
+    const [payload] = SAMPLES.withdrawal_code;
+    expect(() =>
+      renderEmail('withdrawal_code', { ...payload, code: undefined }, URLS),
+    ).toThrow('the withdrawal code was already removed');
   });
 
   it('never promises a refund to the balance when a withdrawal fails', () => {

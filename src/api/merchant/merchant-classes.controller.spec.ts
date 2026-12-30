@@ -6,6 +6,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import request = require('supertest');
 import { ClassService } from '~/class/class.service';
 import { MerchantController } from './merchant.controller';
@@ -33,6 +34,8 @@ describe('MerchantController classes', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     const moduleRef = await Test.createTestingModule({
+      // The withdrawal routes carry a throttle guard.
+      imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10 }])],
       controllers: [MerchantController],
       providers: [
         { provide: MerchantService, useValue: merchantService },

@@ -116,6 +116,7 @@ export interface ReminderRow {
   starts_at: Date;
   duration_minutes: number | null;
   live_url: string | null;
+  class_id: string;
   class_title: string;
 }
 
@@ -148,7 +149,7 @@ const DUE_REMINDERS_SQL = `
   )
   SELECT DISTINCT ON (recipients.meeting_id, recipients.user_id)
          recipients.meeting_id, recipients.user_id, recipients.name, recipients.email, recipients.role,
-         due.title, due.starts_at, due.duration_minutes, due.live_url, due.class_title
+         due.title, due.starts_at, due.duration_minutes, due.live_url, due.class_id, due.class_title
   FROM recipients
   INNER JOIN due ON due.id = recipients.meeting_id
   ORDER BY recipients.meeting_id, recipients.user_id, recipients.rank`;
@@ -175,6 +176,9 @@ export function reminderEmail(row: ReminderRow): EmailToQueue {
       duration_minutes: row.duration_minutes ?? DEFAULT_MEETING_MINUTES,
       live_url: row.live_url,
       meeting_id: row.meeting_id,
+      class_id: row.class_id,
+      // The reminder query selects live bootcamps only.
+      class_type: 'live-bootcamp',
     },
     expiresAt: startsAt,
   };

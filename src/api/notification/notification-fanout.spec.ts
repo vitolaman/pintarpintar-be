@@ -359,16 +359,29 @@ describe('buildCompanionNotification', () => {
     });
   });
 
+  it.each([
+    'meeting_created',
+    'meeting_updated',
+    'meeting_cancelled',
+    'meeting_reminder',
+  ] as const)(
+    'links %s to the class page and keeps the meeting as its reference',
+    (kind) => {
+      expect(buildCompanionNotification(makeEmail(kind))).toMatchObject({
+        deepLinkPath: `/bootcamp/${SAMPLE_CLASS_ID}`,
+        refType: 'meeting',
+        refId: SAMPLE_MEETING_ID,
+      });
+    },
+  );
+
   it('routes deep links accurately with safe /portal-saya fallbacks when optional IDs are absent', () => {
     expect(
       buildCompanionNotification(makeEmail('certificate_issued'))?.deepLinkPath,
     ).toBe('/profile?tab=sertifikat');
     expect(
-      buildCompanionNotification(makeEmail('meeting_reminder'))?.deepLinkPath,
-    ).toBe(`/absensi/${SAMPLE_MEETING_ID}`);
-    expect(
       buildCompanionNotification(
-        makeEmail('meeting_reminder', { meeting_id: undefined }),
+        makeEmail('meeting_reminder', { class_id: undefined }),
       )?.deepLinkPath,
     ).toBe('/portal-saya');
     expect(

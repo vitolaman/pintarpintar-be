@@ -451,6 +451,20 @@ describe('ClassService.updateClass', () => {
     );
   });
 
+  it('makes a discounted class free when the discount is removed with it', async () => {
+    stored = { ...stored, originalPrice: 200000, discountedPrice: 150000 };
+    accessAs({ is_owner: true });
+
+    await service.updateClass(userId, classId, {
+      original_price: 0,
+      discount_price: null,
+    });
+
+    expect(manager.save).toHaveBeenCalledWith(
+      expect.objectContaining({ originalPrice: 0, discountedPrice: null }),
+    );
+  });
+
   it('still renames a class whose stored prices are inverted', async () => {
     stored = { ...stored, originalPrice: 100000, discountedPrice: 120000 };
     accessAs({ is_owner: true });

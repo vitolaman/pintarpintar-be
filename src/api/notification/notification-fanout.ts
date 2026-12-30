@@ -77,11 +77,6 @@ function classDeepLink(
   return `/${segment}/${encodeURIComponent(id)}`;
 }
 
-function meetingDeepLink(meetingId?: string | null): string {
-  const id = meetingId?.trim();
-  return id ? `/absensi/${encodeURIComponent(id)}` : '/portal-saya';
-}
-
 /**
  * Maps an outbound transactional email event to a companion-safe notification
  * and mobile push payload, or returns null when the event is email-only.
@@ -126,7 +121,10 @@ export function buildCompanionNotification(
           `Sesi di ${email.payload.class_title} dijadwalkan pada ${wib(email.payload.starts_at)}.`,
           MAX_BODY_LENGTH,
         ),
-        deepLinkPath: meetingDeepLink(email.payload.meeting_id),
+        deepLinkPath: classDeepLink(
+          email.payload.class_id,
+          email.payload.class_type,
+        ),
         refType: 'meeting',
         refId: asUuidOrNull(email.payload.meeting_id),
       };
@@ -142,7 +140,10 @@ export function buildCompanionNotification(
           `Sesi di ${email.payload.class_title} dipindah ke ${wib(email.payload.starts_at)}.`,
           MAX_BODY_LENGTH,
         ),
-        deepLinkPath: meetingDeepLink(email.payload.meeting_id),
+        deepLinkPath: classDeepLink(
+          email.payload.class_id,
+          email.payload.class_type,
+        ),
         refType: 'meeting',
         refId: asUuidOrNull(email.payload.meeting_id),
       };
@@ -158,7 +159,10 @@ export function buildCompanionNotification(
           `Sesi di ${email.payload.class_title} pada ${wib(email.payload.starts_at)} dibatalkan.`,
           MAX_BODY_LENGTH,
         ),
-        deepLinkPath: meetingDeepLink(email.payload.meeting_id),
+        deepLinkPath: classDeepLink(
+          email.payload.class_id,
+          email.payload.class_type,
+        ),
         refType: 'meeting',
         refId: asUuidOrNull(email.payload.meeting_id),
       };
@@ -171,7 +175,10 @@ export function buildCompanionNotification(
           `${email.payload.meeting_title} (${email.payload.class_title}) mulai pada ${wib(email.payload.starts_at)}.`,
           MAX_BODY_LENGTH,
         ),
-        deepLinkPath: meetingDeepLink(email.payload.meeting_id),
+        deepLinkPath: classDeepLink(
+          email.payload.class_id,
+          email.payload.class_type,
+        ),
         refType: 'meeting',
         refId: asUuidOrNull(email.payload.meeting_id),
       };

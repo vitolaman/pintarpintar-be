@@ -266,6 +266,7 @@ describe('CatalogService', () => {
             chapter_id: 'chapter-id',
             title: 'Intro',
             duration: '10:00',
+            is_public: true,
           },
         ]);
       if (sql.includes('FROM file_resources'))
@@ -276,6 +277,7 @@ describe('CatalogService', () => {
             name: 'Modul',
             type: 'pdf',
             size: '1048576',
+            is_public: true,
           },
           {
             id: 'link-id',
@@ -283,6 +285,7 @@ describe('CatalogService', () => {
             name: 'Referensi',
             type: 'link',
             size: null,
+            is_public: false,
           },
         ]);
       if (sql.includes('FROM meetings'))
@@ -305,10 +308,24 @@ describe('CatalogService', () => {
         id: 'chapter-id',
         title: 'Dasar',
         description: null,
-        videos: [{ id: 'video-id', title: 'Intro', duration: '10:00' }],
+        videos: [
+          { id: 'video-id', title: 'Intro', duration: '10:00', isPublic: true },
+        ],
         files: [
-          { id: 'file-id', name: 'Modul', type: 'pdf', size: 1048576 },
-          { id: 'link-id', name: 'Referensi', type: 'link', size: null },
+          {
+            id: 'file-id',
+            name: 'Modul',
+            type: 'pdf',
+            size: 1048576,
+            isPublic: true,
+          },
+          {
+            id: 'link-id',
+            name: 'Referensi',
+            type: 'link',
+            size: null,
+            isPublic: false,
+          },
         ],
       },
     ]);
@@ -320,6 +337,8 @@ describe('CatalogService', () => {
     expect(detailSql).toContain(
       "CASE WHEN resource.size ~ '^[0-9]+$' THEN resource.size::bigint END",
     );
+    expect(detailSql).toContain('video.is_public');
+    expect(detailSql).toContain('resource.is_public');
     expect(detailSql).not.toMatch(/"?(videoUrl|fileUrl|liveUrl)"?/);
   });
 

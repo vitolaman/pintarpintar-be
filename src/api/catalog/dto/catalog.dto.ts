@@ -369,6 +369,11 @@ export class CatalogVideoDto {
   @ApiProperty({ nullable: true })
   description: string | null;
 
+  @ApiProperty({
+    description: 'Set by the class editor; the link is never returned here',
+  })
+  isPublic: boolean;
+
   @ApiProperty({ description: 'Date added' })
   created_at: Date;
 }
@@ -393,6 +398,11 @@ export class CatalogFileDto {
 
   @ApiProperty({ nullable: true })
   description: string | null;
+
+  @ApiProperty({
+    description: 'Set by the class editor; the link is never returned here',
+  })
+  isPublic: boolean;
 
   @ApiProperty({ description: 'Date added' })
   created_at: Date;

@@ -341,7 +341,7 @@ export class CatalogService {
       ),
       this.dataSource.query(
         `SELECT video.id, video.chapter_id, video.title, video.duration, video.description,
-                video.created_at
+                video.is_public, video.created_at
          FROM videos video INNER JOIN chapters chapter ON chapter.id = video.chapter_id
          WHERE chapter.class_id = $1 AND video.deleted_at IS NULL AND chapter.deleted_at IS NULL
          ORDER BY video."order", video.created_at, video.id`,
@@ -349,7 +349,8 @@ export class CatalogService {
       ),
       this.dataSource.query(
         `SELECT resource.id, resource.chapter_id, resource.name, resource.type,
-                ${RESOURCE_SIZE_BYTES_SQL} AS size, resource.description, resource.created_at
+                ${RESOURCE_SIZE_BYTES_SQL} AS size, resource.description, resource.is_public,
+                resource.created_at
          FROM file_resources resource INNER JOIN chapters chapter ON chapter.id = resource.chapter_id
          WHERE chapter.class_id = $1 AND resource.deleted_at IS NULL AND chapter.deleted_at IS NULL
          ORDER BY resource."order", resource.created_at, resource.id`,
@@ -407,6 +408,7 @@ export class CatalogService {
             title: video.title,
             duration: video.duration,
             description: video.description,
+            isPublic: video.is_public,
             created_at: video.created_at,
           })),
         files: files
@@ -417,6 +419,7 @@ export class CatalogService {
             type: file.type,
             size: file.size === null ? null : Number(file.size),
             description: file.description,
+            isPublic: file.is_public,
             created_at: file.created_at,
           })),
       })),

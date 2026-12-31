@@ -11,6 +11,7 @@ import {
   jakartaDate,
 } from '~/api/payment/order-payment.service';
 import {
+  FIRST_PAYMENT_CHECK_MINUTES,
   MINIMUM_PAYMENT_AMOUNT,
   PAYMENT_EXPIRY_MINUTES,
 } from '~/api/payment/payment.constants';
@@ -108,6 +109,10 @@ export class CheckoutService {
           {
             paymentGatewayRef: invoice.reference,
             paymentUrl: invoice.paymentUrl,
+            ...(providerOf(order) === 'doku' && {
+              paymentCheckDueAt: () =>
+                `now() + interval '${FIRST_PAYMENT_CHECK_MINUTES} minutes'`,
+            }),
           },
         );
       } catch (error) {

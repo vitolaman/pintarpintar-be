@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   HttpCode,
+  HttpException,
   HttpStatus,
   Logger,
   NotFoundException,
@@ -78,7 +79,16 @@ export class PaymentCallbackController {
   ) {
     const signed = dokuHeaders(request);
     if (signed) {
-      await this.handleDoku(signed, body, request.rawBody);
+      try {
+        await this.handleDoku(signed, body, request.rawBody);
+      } catch (error) {
+        if (error instanceof HttpException) {
+          this.logger.warn(
+            `DOKU notification ${signed.requestId.slice(0, 128)} refused: ${error.message}`,
+          );
+        }
+        throw error;
+      }
     } else {
       await this.handleDuitku(body);
     }

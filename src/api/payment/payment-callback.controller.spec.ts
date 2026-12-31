@@ -265,6 +265,24 @@ describe('PaymentCallbackController', () => {
       expect(applyGatewayResult).not.toHaveBeenCalled();
     });
 
+    it('logs a refusal by its request id and reason only', async () => {
+      const warn = jest
+        .spyOn(controller['logger'], 'warn')
+        .mockImplementation();
+      try {
+        await expect(send(notification(), { secret: 'other' })).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(warn.mock.calls).toEqual([
+          [
+            'DOKU notification notification-id refused: Invalid notification signature',
+          ],
+        ]);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
     it('never falls back to the Duitku check', async () => {
       const call = controller.handleCallback(callback(), {
         rawBody: Buffer.from('{}'),

@@ -123,6 +123,51 @@ describe('CheckoutService', () => {
     });
   });
 
+  it.each([
+    ['doku', true],
+    ['duitku', false],
+  ])(
+    'schedules a payment check with the invoice of %s: %s',
+    async (provider, scheduled) => {
+      const order = {
+        id: pendingOrderId,
+        orderNumber: 'ORD-20261231-0001',
+        totalAmount: '504995',
+        status: 'pending',
+        paymentProvider: provider,
+      };
+      const update = jest.fn();
+      const createInvoice = jest.fn(async () => ({
+        reference: 'request-id',
+        paymentUrl: 'https://pay.test/1',
+      }));
+      const checkout = new CheckoutService(
+        {
+          manager: { ...manager, update },
+          transaction: async () => ({
+            order,
+            pricing: quoteResult().pricing,
+            option: null,
+          }),
+        } as unknown as DataSource,
+        quotes as unknown as CheckoutQuoteService,
+        { of: () => ({ createInvoice }) } as never,
+        {} as never,
+        { findDetail: jest.fn(async () => order) } as never,
+        vouchers as unknown as VoucherService,
+      );
+
+      await checkout.checkout(userId, { items: [{ id: classId }] } as never);
+
+      const [, where, values] = update.mock.calls[0];
+      expect(where).toEqual({ id: pendingOrderId });
+      expect(values.paymentGatewayRef).toBe('request-id');
+      expect(values.paymentCheckDueAt?.()).toBe(
+        scheduled ? "now() + interval '2 minutes'" : undefined,
+      );
+    },
+  );
+
   it('quotes checkout strictly and names the pending order of a conflict', async () => {
     manager.query.mockImplementation(async (sql: string) =>
       sql.includes('FROM orders purchase')

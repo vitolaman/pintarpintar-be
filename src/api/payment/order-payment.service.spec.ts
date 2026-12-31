@@ -123,6 +123,7 @@ describe('OrderPaymentService.applyGatewayResult', () => {
         paymentMethod: 'BC',
         paymentGatewayRef: 'DS123',
         settlementDate: '2026-10-02',
+        paymentCheckDueAt: null,
       }),
     );
     expect(fulfil).toHaveBeenCalledTimes(1);

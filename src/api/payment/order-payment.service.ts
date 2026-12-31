@@ -109,6 +109,7 @@ export class OrderPaymentService {
         paymentMethod:
           payment.paymentMethod?.slice(0, PAYMENT_METHOD_MAX_LENGTH) ?? null,
         settlementDate,
+        paymentCheckDueAt: null,
       },
     );
     order.status = OrderStatus.PAID;

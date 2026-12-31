@@ -74,6 +74,10 @@ export class Order extends BaseEntity {
   @Column({ name: 'expires_at', type: 'timestamp', nullable: true })
   expiresAt: Date | null;
 
+  // When to ask DOKU for the status next; null when no check is needed.
+  @Column({ name: 'payment_check_due_at', type: 'timestamp', nullable: true })
+  paymentCheckDueAt: Date | null;
+
   @Column({ name: 'paid_at', type: 'timestamp', nullable: true })
   paidAt: Date | null;
 
